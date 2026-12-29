@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Análisis — Midas{% endblock %}
+{% block page_title %}Análisis{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-sm no-print" data-action="print-page">
+    {{ icon("printer", 15) }}<span>Imprimir</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de análisis" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/analisis" class="sub-tab is-active">{{ icon("chart-pie", 15) }}<span>X-Ray y Rendimiento</span></a>
+  {% if m_reb %}<a href="/rebalanceo" class="sub-tab">{{ icon("scale", 15) }}<span>Rebalanceo</span></a>{% endif %}
+  {% if m_fis %}<a href="/fiscalidad" class="sub-tab">{{ icon("landmark", 15) }}<span>Fiscalidad FIFO</span></a>{% endif %}
+  {% if m_fir %}<a href="/fire" class="sub-tab">{{ icon("flame", 15) }}<span>FIRE</span></a>{% endif %}
+</nav>
+
+<!-- TWR / XIRR / CAGR / Risk Pills -->
+<section class="perf-pills" aria-label="Métricas de rendimiento">
+  <div class="perf-pill">
+    <span class="perf-pill-label">TWR</span>
+    <span class="perf-pill-val pct {% if metrics.twr_positive|default(true) %}pos{% else %}neg{% endif %}">{{ metrics.twr_fmt|default('—') }}</span>
+  </div>
+  <div class="perf-pill">
+    <span class="perf-pill-label">MWR / XIRR</span>
+    <span class="perf-pill-val pct {% if metrics.xirr_positive|default(true) %}pos{% else %}neg{% endif %}">{{ metrics.xirr_fmt|default('—') }}</span>
+  </div>
+  <div class="perf-pill">
+    <span class="perf-pill-label">CAGR</span>
+    <span class="perf-pill-val pct {% if metrics.cagr_positive|default(true) %}pos{% else %}neg{% endif %}">{{ metrics.cagr_fmt|default('—') }}</span>
+  </div>
+  <div class="perf-pill">
+    <span class="perf-pill-label">Volatilidad</span>
+    <span class="perf-pill-val pct">{{ metrics.volatility_fmt|default('—') }}</span>
+  </div>
+  <div class="perf-pill">
+    <span class="perf-pill-label">Máx. Drawdown</span>
+    <span class="perf-pill-val pct neg">{{ metrics.max_dd_fmt|default('—') }}</span>
+  </div>
+</section>
+
+<!-- X-Ray Alert Cards -->
+<section class="xray-grid" aria-label="Diagnóstico X-Ray">
+  {% if xray_alerts %}
+    {% for a in xray_alerts %}
+    <article class="xray-item {{ a.level|default('info') }}">
+      <span class="xray-icon">
+        {% if a.level == 'warn' %}{{ icon("triangle-alert", 18) }}
+        {% elif a.level == 'ok' %}{{ icon("circle-check", 18) }}
+        {% else %}{{ icon("info", 18) }}{% endif %}
+      </span>
+      <div>
+        <div class="xray-title">{{ a.title }}</div>
+        <div class="xray-desc">{{ a.message|default(a.desc|default('')) }}</div>
+      </div>
+    </article>
+    {% endfor %}
+  {% else %}
+    <article class="xray-item info">
+      <span class="xray-icon">{{ icon("info", 18) }}</span>
+      <div>
+        <div class="xray-title">Diversificación en revisión</div>
+        <div class="xray-desc">Añade más posiciones o asigna región y sector a tus activos para activar alertas X-Ray detalladas.</div>
+      </div>
+    </article>
+    <article class="xray-item ok">
+      <span class="xray-icon">{{ icon("circle-check", 18) }}</span>
+      <div>
+        <div class="xray-title">Sin alertas críticas</div>
+        <div class="xray-desc">No se detectan desequilibrios graves en la estructura actual de tu cartera.</div>
+      </div>
+    </article>
+  {% endif %}
+</section>
+
+<!-- 3 Exposure Donuts: Divisa / Región / Sector -->
+<section class="grid grid-3" aria-label="Exposición de la cartera">
+  <article class="card">
+    <div class="card-header">
+      <h2 class="card-title">Por divisa</h2>
+      <span class="xs muted">EUR / USD / otras</span>
+    </div>
+    <div class="chart-box chart-box--donut">
+      <canvas id="chart-an-currency" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-an-currency">{{ currency_chart|default({"type":"doughnut","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-header">
+      <h2 class="card-title">Por región</h2>
+      <span class="xs muted">Geografía</span>
+    </div>
+    <div class="chart-box chart-box--donut">
+      <canvas id="chart-an-region" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-an-region">{{ region_chart|default({"type":"doughnut","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-header">
+      <h2 class="card-title">Por sector</h2>
+      <span class="xs muted">Actividad</span>
+    </div>
+    <div class="chart-box chart-box--donut">
+      <canvas id="chart-an-sector" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-an-sector">{{ sector_chart|default({"type":"doughnut","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </article>
+</section>
+
+<!-- Annual Returns Table -->
+{% if annual_returns %}
+<section class="card">
+  <h2 class="card-title mb-2">Rentabilidad anual</h2>
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead>
+        <tr>
+          <th>Año</th>
+          <th class="num">Inicio</th>
+          <th class="num">Cierre</th>
+          <th class="num">Retorno %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in annual_returns %}
+        <tr>
+          <td data-label="Año"><strong>{{ row.year }}</strong></td>
+          <td data-label="Inicio" class="num" data-money>{{ row.start_fmt|default('—') }}</td>
+          <td data-label="Cierre" class="num" data-money>{{ row.end_fmt|default('—') }}</td>
+          <td data-label="Retorno %" class="num pct {% if row.positive|default(true) %}pos{% else %}neg{% endif %}"><strong>{{ row.return_fmt }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Performance & Dividends Charts -->
+<div class="grid grid-2">
+  <details class="accordion" data-key="an-perf" open>
+    <summary>Rentabilidad acumulada</summary>
+    <div class="accordion-body">
+      <div class="chart-box chart-box--sm mt-2">
+        <canvas id="chart-analysis-perf" data-chart></canvas>
+        <script type="application/json" data-chart-for="chart-analysis-perf">{{ perf_chart|default({"type":"line","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+      </div>
+    </div>
+  </details>
+  <details class="accordion" data-key="an-div" open>
+    <summary>Dividendos e intereses</summary>
+    <div class="accordion-body">
+      <div class="chart-box chart-box--sm mt-2">
+        <canvas id="chart-analysis-div" data-chart></canvas>
+        <script type="application/json" data-chart-for="chart-analysis-div">{{ dividends_chart|default({"type":"bar","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+      </div>
+    </div>
+  </details>
+</div>
+{% endblock %}

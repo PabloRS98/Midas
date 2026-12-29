@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}FIRE — Midas{% endblock %}
+{% block page_title %}Simulador FIRE{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de análisis" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  {% if m_inv %}<a href="/analisis" class="sub-tab">{{ icon("chart-pie", 15) }}<span>X-Ray y Rendimiento</span></a>{% endif %}
+  {% if m_reb %}<a href="/rebalanceo" class="sub-tab">{{ icon("scale", 15) }}<span>Rebalanceo</span></a>{% endif %}
+  {% if m_fis %}<a href="/fiscalidad" class="sub-tab">{{ icon("landmark", 15) }}<span>Fiscalidad FIFO</span></a>{% endif %}
+  <a href="/fire" class="sub-tab is-active">{{ icon("flame", 15) }}<span>FIRE</span></a>
+</nav>
+
+<section class="kpi-strip">
+  <div class="kpi-card">
+    <span class="kpi-label">Número FIRE</span>
+    <span class="big-number" data-money>{{ fire.target_fmt|default('0,00 €') }}</span>
+    <span class="kpi-delta muted small">Regla {{ fire.swr_pct_fmt|default('4,0') }}%</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Progreso actual</span>
+    <span class="big-number pct">{{ fire.progress_pct_fmt|default('0%') }}</span>
+    <div class="progress mt-1 is-ok"><span style="width: {{ fire.bar_pct|default(0) }}%;"></span></div>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Años estimados (real)</span>
+    <span class="big-number num">{{ fire.years_to_fire|default('—') }}</span>
+    <span class="kpi-delta muted small">Rentabilidad real {{ fire.real_net_return_pct_fmt|default('4,2') }}%</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Éxito Monte Carlo</span>
+    <span class="big-number pct">{{ fire.success_rate_pct_fmt|default('0%') }}</span>
+    <span class="badge small mt-1">IC Wilson 95%: {{ fire.wilson_low_fmt|default('0,0') }}–{{ fire.wilson_high_fmt|default('0,0') }}%</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card-title mb-2">Parámetros de simulación</h2>
+  <form method="get" action="/fire" class="stack" hx-get="/fire" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true">
+    <div class="form-grid">
+      <div class="field">
+        <label for="fire-exp">Gasto anual objetivo</label>
+        <input id="fire-exp" type="number" step="100" name="gasto_anual" value="{{ fire.annual_expense|default(24000) }}">
+      </div>
+      <div class="field">
+        <label for="fire-save">Aportación mensual</label>
+        <input id="fire-save" type="number" step="50" name="aporte_mensual" value="{{ fire.monthly_contribution|default(1000) }}">
+      </div>
+      <div class="field">
+        <label for="fire-ret">Rentabilidad anual (%)</label>
+        <input id="fire-ret" type="number" step="0.1" name="rentabilidad" value="{{ fire.expected_return_pct|default(7.0) }}">
+      </div>
+      <div class="field">
+        <label for="fire-swr">Tasa de retirada (%)</label>
+        <input id="fire-swr" type="number" step="0.1" name="swr" value="{{ fire.swr_pct|default(4.0) }}">
+      </div>
+      <div class="field" style="justify-content: flex-end;">
+        <button type="submit" class="btn btn-primary">Simular</button>
+      </div>
+    </div>
+
+    <details class="accordion" data-key="fire-advanced">
+      <summary>Supuestos avanzados</summary>
+      <div class="accordion-body">
+        <div class="form-grid mt-2">
+          <div class="field">
+            <label for="fire-inf">Inflación anual (%)</label>
+            <input id="fire-inf" type="number" step="0.1" min="0" name="inflacion" value="{{ fire.inflation_pct|default(2.5) }}">
+          </div>
+          <div class="field">
+            <label for="fire-fee">Comisiones / TER (%)</label>
+            <input id="fire-fee" type="number" step="0.05" min="0" name="comisiones" value="{{ fire.fee_pct|default(0.2) }}">
+          </div>
+          <div class="field">
+            <label for="fire-vol">Volatilidad anual (%)</label>
+            <input id="fire-vol" type="number" step="0.5" min="0" name="volatilidad" value="{{ fire.volatility_pct|default(15.0) }}">
+          </div>
+          <div class="field">
+            <label for="fire-hor">Horizonte (años)</label>
+            <input id="fire-hor" type="number" step="1" min="1" max="60" name="horizonte" value="{{ fire.horizon_years|default(30) }}">
+          </div>
+          <div class="field">
+            <label for="fire-seed">Semilla PRNG</label>
+            <input id="fire-seed" type="number" step="1" min="0" name="semilla" value="{{ fire.seed|default(42) }}">
+          </div>
+        </div>
+      </div>
+    </details>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card-title mb-2">Proyección de patrimonio (Monte Carlo real)</h2>
+  <div class="chart-box">
+    <canvas id="chart-fire" data-chart></canvas>
+    <script type="application/json" data-chart-for="chart-fire">{{ fire_chart|default({"type":"line","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+  </div>
+</section>
+
+<section class="card">
+  <details class="accordion" data-key="fire-scenarios">
+    <summary>Comparador de escenarios</summary>
+    <div class="accordion-body">
+      <div class="table-wrap mt-2">
+        <table class="data-table apilable">
+          <thead>
+            <tr>
+              <th>Escenario</th>
+              <th class="num">Rentabilidad</th>
+              <th class="num">Años a FIRE</th>
+              <th class="num">P50 real final</th>
+              <th class="num">Éxito</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in scenarios_table|default([]) %}
+            <tr>
+              <td data-label="Escenario"><strong>{{ row.label }}</strong></td>
+              <td data-label="Rentabilidad" class="num">{{ row.annual_return_pct_fmt }}</td>
+              <td data-label="Años a FIRE" class="num">{{ row.years_to_fire_fmt }}</td>
+              <td data-label="P50 real final" class="num" data-money>{{ row.ending_real_p50_fmt }}</td>
+              <td data-label="Éxito" class="num">{{ row.success_rate_pct_fmt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <details class="accordion" data-key="fire-drawdown">
+    <summary>Prueba de retirada (Drawdown {{ drawdown.withdrawal_years|default(30) }} años)</summary>
+    <div class="accordion-body">
+      <section class="kpi-strip mt-2">
+        <div class="kpi-card">
+          <span class="kpi-label">Supervivencia</span>
+          <span class="big-number pct">{{ drawdown.survival_rate_pct_fmt|default('—') }}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Mediana real final</span>
+          <span class="big-number" data-money>{{ drawdown.median_ending_real_fmt|default('—') }}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Drawdown máximo</span>
+          <span class="big-number pct">{{ drawdown.max_drawdown_pct_fmt|default('—') }}</span>
+        </div>
+      </section>
+    </div>
+  </details>
+</section>
+{% endblock %}

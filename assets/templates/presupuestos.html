@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Presupuestos — Midas{% endblock %}
+{% block page_title %}Presupuestos mensuales{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/presupuestos/nuevo" data-modal-title="Nuevo presupuesto">+ Presupuesto</button>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-strip">
+  <div class="kpi-card">
+    <span class="kpi-label">Presupuesto total</span>
+    <span class="big-number" data-money>{{ total_limit_fmt|default('0,00 €') }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Gastado este mes</span>
+    <span class="big-number" data-money>{{ total_spent_fmt|default('0,00 €') }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Disponible</span>
+    <span class="big-number" data-money>{{ total_remaining_fmt|default('0,00 €') }}</span>
+  </div>
+</section>
+
+<section class="card">
+  {% if budgets %}
+  <div class="stack">
+    {% for b in budgets %}
+    <div>
+      <div class="row-between">
+        <div>
+          <strong>{{ b.category_name|default(b.category) }}</strong>
+          <span class="xs muted ml-1">{{ b.month|default('') }}</span>
+        </div>
+        <div class="row">
+          <span class="num small" data-money>{{ b.spent_fmt }} / {{ b.limit_fmt }}</span>
+          <span class="badge {% if b.pct >= 100 %}badge-neg{% elif b.pct >= 80 %}badge-warn{% else %}badge-pos{% endif %} pct">{{ b.pct_fmt|default(b.pct ~ '%') }}</span>
+        </div>
+      </div>
+      <div class="progress mt-1 {% if b.pct >= 100 %}is-over{% elif b.pct >= 80 %}is-warn{% else %}is-ok{% endif %}">
+        <span style="width: {{ b.bar_pct|default(b.pct) }}%;"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">No hay presupuestos definidos todavía.</div>
+  {% endif %}
+</section>
+{% endblock %}

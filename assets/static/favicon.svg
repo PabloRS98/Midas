@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Midas">
+  <defs>
+    <linearGradient id="midasGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7d87c"/>
+      <stop offset="50%" stop-color="#d9a83e"/>
+      <stop offset="100%" stop-color="#9e721b"/>
+    </linearGradient>
+    <radialGradient id="coinBg" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#1f2535"/>
+      <stop offset="100%" stop-color="#080a0f"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#coinBg)"/>
+  <circle cx="32" cy="32" r="24" fill="none" stroke="url(#midasGold)" stroke-width="2.5"/>
+  <path d="M16 42 L20 23 L27.5 31.5 L32 20 L36.5 31.5 L44 23 L48 42 Z" fill="url(#midasGold)"/>
+  <rect x="17" y="44" width="30" height="3.5" rx="1.75" fill="url(#midasGold)"/>
+  <circle cx="32" cy="17.5" r="2" fill="#f7d87c"/>
+</svg>

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Rebalanceo — Midas{% endblock %}
+{% block page_title %}Rebalanceo{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de análisis" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  {% if m_inv %}<a href="/analisis" class="sub-tab">{{ icon("chart-pie", 15) }}<span>X-Ray y Rendimiento</span></a>{% endif %}
+  <a href="/rebalanceo" class="sub-tab is-active">{{ icon("scale", 15) }}<span>Rebalanceo</span></a>
+  {% if m_fis %}<a href="/fiscalidad" class="sub-tab">{{ icon("landmark", 15) }}<span>Fiscalidad FIFO</span></a>{% endif %}
+  {% if m_fir %}<a href="/fire" class="sub-tab">{{ icon("flame", 15) }}<span>FIRE</span></a>{% endif %}
+</nav>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Asignación objetivo vs actual</h2>
+      <p class="card-sub">Calcula qué comprar o vender para volver a tu distribución deseada.</p>
+    </div>
+  </div>
+  <form method="get" action="/rebalanceo" class="filter-bar mb-2" hx-get="/rebalanceo" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true">
+    <label for="reb-aporte" class="small muted">Nueva aportación</label>
+    <input id="reb-aporte" type="number" step="0.01" name="aporte" value="{{ contribution|default('0') }}">
+    <button type="submit" class="btn btn-primary btn-sm">Recalcular</button>
+  </form>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead>
+        <tr>
+          <th>Clase / Activo</th>
+          <th class="num">Actual %</th>
+          <th class="num">Objetivo %</th>
+          <th class="num">Desviación</th>
+          <th class="num">Acción sugerida</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="Clase / Activo"><strong>{{ r.label }}</strong></td>
+          <td data-label="Actual %" class="num pct">{{ r.actual_pct_fmt }}</td>
+          <td data-label="Objetivo %" class="num pct">{{ r.target_pct_fmt }}</td>
+          <td data-label="Desviación" class="num pct {% if r.diff_positive %}pos{% else %}neg{% endif %}">{{ r.diff_pct_fmt }}</td>
+          <td data-label="Acción sugerida" class="num" data-money>
+            <span class="badge {% if r.buy %}badge-pos{% else %}badge-warn{% endif %}">{{ r.action_fmt }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">Define pesos objetivo en tus activos para activar el cálculo de rebalanceo.</div>
+  {% endif %}
+</section>
+{% endblock %}

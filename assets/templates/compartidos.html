@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Gastos compartidos — Midas{% endblock %}
+{% block page_title %}Gastos compartidos{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/compartidos/nuevo" data-modal-title="Nuevo grupo">
+    {{ icon("plus", 15) }}<span>Grupo</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+{% if groups %}
+<section class="grid grid-2">
+  {% for g in groups %}
+  {% set hue = (loop.index0 * 67 + (g.name|length) * 19) % 360 %}
+  <article class="group-card">
+    <div class="group-card-head">
+      <div class="holding-main">
+        <span class="avatar-circle" style="--h: {{ hue }};">{{ g.name[:2]|upper }}</span>
+        <div class="holding-info">
+          <h2 class="card-title">{{ g.name }}</h2>
+          <div class="xs muted">{{ g.members_summary|default('—') }}</div>
+        </div>
+      </div>
+      <div class="group-balance {% if g.balance_positive|default(true) %}pos{% else %}neg{% endif %}" data-money>
+        {{ g.my_balance_fmt|default('0,00 €') }}
+      </div>
+    </div>
+
+    {% if g.expenses %}
+    <div class="receipt-list" aria-label="Gastos recientes">
+      {% for e in g.expenses %}
+      <div class="receipt-row">
+        <div>
+          <strong>{{ e.description|default(e.title) }}</strong>
+          <div class="xs muted">{{ e.paid_by|default('') }}{% if e.date %} · {{ e.date }}{% endif %}</div>
+        </div>
+        <span class="num" data-money>{{ e.amount_fmt|default(e.amount) }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if g.settlements %}
+    <div class="settlement-card" aria-label="Liquidación mínima">
+      <div class="xs muted" style="text-transform: uppercase; letter-spacing: 0.06em; font-weight: 650;">Liquidación mínima</div>
+      {% for s in g.settlements %}
+      <div class="settlement-row">
+        <span>{{ s.from }} {{ icon("chevron-right", 13) }} {{ s.to }}</span>
+        <strong class="num" data-money>{{ s.amount_fmt }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="receipt-list">
+      <div class="xs muted" style="padding: 6px 0 8px;">Todo saldado en este grupo.</div>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<section class="card">
+  <div class="empty-state">No hay grupos compartidos todavía. Crea uno para repartir gastos estilo Splitwise.</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Activos — Midas{% endblock %}
+{% block page_title %}Activos{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/activos/duplicados" class="btn btn-sm">Duplicados</a>
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/activos/nuevo" data-modal-title="Nuevo activo">
+    {{ icon("plus", 15) }}<span>Activo</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar-row">
+  <div class="chip-row" data-asset-filter-chips role="group" aria-label="Filtrar por tipo">
+    <button type="button" class="chip{% if not tipo %} is-active{% endif %}" data-filter-type="">Todos</button>
+    <button type="button" class="chip{% if tipo == 'accion' %} is-active{% endif %}" data-filter-type="accion">Acciones</button>
+    <button type="button" class="chip{% if tipo == 'etf' %} is-active{% endif %}" data-filter-type="etf">ETFs</button>
+    <button type="button" class="chip{% if tipo == 'fondo' %} is-active{% endif %}" data-filter-type="fondo">Fondos</button>
+    <button type="button" class="chip{% if tipo == 'cripto' %} is-active{% endif %}" data-filter-type="cripto">Cripto</button>
+    <button type="button" class="chip{% if tipo == 'cuenta_bancaria' or tipo == 'cuenta_remunerada' %} is-active{% endif %}" data-filter-type="cuenta">Cuentas</button>
+    <button type="button" class="chip{% if tipo == 'renta_fija' %} is-active{% endif %}" data-filter-type="renta_fija">Renta fija</button>
+    <button type="button" class="chip{% if tipo == 'inmueble_otro' %} is-active{% endif %}" data-filter-type="inmueble_otro">Otros</button>
+    <button type="button" class="chip{% if tipo == 'pasivo_deuda' %} is-active{% endif %}" data-filter-type="pasivo_deuda">Pasivos</button>
+  </div>
+
+  <div class="row">
+    <div class="view-toggle" role="group" aria-label="Vista de activos">
+      <button type="button" class="view-toggle-btn is-active" data-view-toggle="cards" aria-pressed="true">
+        {{ icon("layout-grid", 14) }}<span>Tarjetas</span>
+      </button>
+      <button type="button" class="view-toggle-btn" data-view-toggle="table" aria-pressed="false">
+        {{ icon("list", 14) }}<span>Tabla</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+{% if assets %}
+<!-- Grouped Holding Cards View (default) -->
+<section id="assets-view-cards" class="stack" aria-label="Activos en tarjetas">
+  {% for group in groups %}
+  <div class="holding-group" data-asset-group>
+    <div class="holding-group-head">
+      <div class="holding-group-title">
+        {{ icon(group.icon|default("briefcase"), 15) }}
+        <span>{{ group.label }}</span>
+        <span class="badge">{{ group.rows|length }}</span>
+      </div>
+      <span class="badge num" data-money>{{ group.subtotal_fmt }}</span>
+    </div>
+    <div class="holding-list">
+      {% for a in group.rows %}
+      {% set raw_subtype = a.asset_subtype|default(a.asset_type|default('')) %}
+      {% set filter_bucket = 'cuenta' if (raw_subtype == 'cuenta_bancaria' or raw_subtype == 'cuenta_remunerada') else raw_subtype %}
+      {% set hue = (loop.index0 * 53 + (a.name|length) * 19) % 360 %}
+      <a href="/activos/{{ a.id }}" class="holding" data-asset-item data-asset-type="{{ filter_bucket }}">
+        <div class="holding-main">
+          <span class="avatar-circle" style="--h: {{ a.avatar_hue|default(hue) }};">{{ a.avatar_initials|default('?') }}</span>
+          <div class="holding-info">
+            <span class="holding-name">{{ a.name }}</span>
+            <span class="holding-sub mono">
+              {% if a.ticker %}{{ a.ticker }}{% else %}{{ a.subtype_label|default(raw_subtype) }}{% endif %}{% if a.isin %} · {{ a.isin }}{% endif %}
+            </span>
+          </div>
+        </div>
+        <div class="holding-metric holding-metric--extra">
+          <span class="holding-metric-label">Unidades</span>
+          <span class="small num">{{ a.quantity_fmt|default(a.quantity) }}</span>
+        </div>
+        <div class="holding-metric holding-metric--extra">
+          <span class="holding-metric-label">Precio</span>
+          <span class="small num" data-money>{{ a.price_fmt|default('—') }}</span>
+        </div>
+        <div class="holding-metric">
+          <strong class="num" data-money>{{ a.value_fmt|default('—') }}</strong>
+          <div class="xs pct {% if a.pnl_positive|default(true) %}pos{% else %}neg{% endif %}" data-money>
+            {{ a.pnl_fmt|default('—') }}{% if a.pnl_pct_fmt %} ({{ a.pnl_pct_fmt }}){% endif %}
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<!-- Compact Table View -->
+<section id="assets-view-table" class="card is-hidden" aria-label="Activos en tabla">
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead>
+        <tr>
+          <th>Activo</th>
+          <th>Tipo</th>
+          <th class="num">Unidades</th>
+          <th class="num">Precio</th>
+          <th class="num">Valor</th>
+          <th class="num">P&amp;L</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in assets %}
+        {% set raw_subtype = a.asset_subtype|default(a.asset_type|default('')) %}
+        {% set filter_bucket = 'cuenta' if (raw_subtype == 'cuenta_bancaria' or raw_subtype == 'cuenta_remunerada') else raw_subtype %}
+        {% set hue = (loop.index0 * 53 + (a.name|length) * 19) % 360 %}
+        <tr data-asset-item data-asset-type="{{ filter_bucket }}">
+          <td data-label="Activo">
+            <a href="/activos/{{ a.id }}" class="holding-main">
+              <span class="avatar-circle avatar-circle--sm" style="--h: {{ a.avatar_hue|default(hue) }};">{{ a.avatar_initials|default('?') }}</span>
+              <div>
+                <strong>{{ a.name }}</strong>
+                {% if a.ticker %}<div class="xs muted mono">{{ a.ticker }}{% if a.isin %} · {{ a.isin }}{% endif %}</div>{% endif %}
+              </div>
+            </a>
+          </td>
+          <td data-label="Tipo"><span class="badge">{{ a.subtype_label|default(raw_subtype) }}</span></td>
+          <td data-label="Unidades" class="num">{{ a.quantity_fmt|default(a.quantity) }}</td>
+          <td data-label="Precio" class="num" data-money>{{ a.price_fmt|default('—') }}</td>
+          <td data-label="Valor" class="num" data-money><strong>{{ a.value_fmt|default('—') }}</strong></td>
+          <td data-label="P&amp;L" class="num {% if a.pnl_positive|default(true) %}pos{% else %}neg{% endif %}">
+            <span data-money>{{ a.pnl_fmt|default('—') }}</span>
+            {% if a.pnl_pct_fmt %}<div class="xs pct">{{ a.pnl_pct_fmt }}</div>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="card">
+  <div class="empty-state">No hay activos todavía. Añade tu primer activo o importa operaciones.</div>
+</section>
+{% endif %}
+{% endblock %}

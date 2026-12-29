@@ -1,0 +1,10 @@
+{% if results %}
+  {% for item in results %}
+  <a href="{{ item.href|default('#') }}" class="palette-item">
+    <span>{{ item.icon|default('›') }} {{ item.label }}</span>
+    <span class="badge">{{ item.group|default('Ir') }}</span>
+  </a>
+  {% endfor %}
+{% else %}
+  <div class="empty-inline">Sin coincidencias. Prueba con «activos», «movimientos», «metas» o «ajustes».</div>
+{% endif %}

@@ -1,0 +1,16 @@
+pub mod analysis;
+pub mod assets;
+pub mod auth_routes;
+pub mod budgets_goals;
+pub mod dashboard;
+pub mod health;
+pub mod onboarding;
+pub mod operations;
+pub mod palette;
+pub mod recurring;
+pub mod reporte_ia;
+pub mod settings;
+pub mod splitwise;
+pub mod sync;
+pub mod transactions;
+pub mod wrapped;

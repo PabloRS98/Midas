@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Ajustes — Midas{% endblock %}
+{% block page_title %}Ajustes{% endblock %}
+
+{% block content %}
+{% set mods = modules|default({}) %}
+<div class="card" data-tabs>
+  <div class="tabs-bar" role="tablist">
+    <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab-target="set-profile">Perfil</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="set-modules">Módulos</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="set-colors">Colores y tema</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="set-backups">Copias de seguridad</button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="set-byok">Integraciones BYOK</button>
+  </div>
+
+  <!-- Perfil -->
+  <section data-tab-panel="set-profile" class="stack is-active">
+    <form method="post" action="/ajustes/perfil" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+      <div class="form-grid">
+        <div class="field">
+          <label for="st-name">Nombre de perfil</label>
+          <input id="st-name" type="text" name="name" value="{{ user.name|default('') }}" required>
+        </div>
+        <div class="field">
+          <label for="st-lang">Idioma</label>
+          <select id="st-lang" name="lang">
+            <option value="es"{% if lang != 'en' %} selected{% endif %}>Español</option>
+            <option value="en"{% if lang == 'en' %} selected{% endif %}>English</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="st-cur">Moneda base</label>
+          <select id="st-cur" name="base_currency">
+            <option value="EUR"{% if base_currency != 'USD' %} selected{% endif %}>EUR (€)</option>
+            <option value="USD"{% if base_currency == 'USD' %} selected{% endif %}>USD ($)</option>
+          </select>
+        </div>
+      </div>
+      {% if is_admin %}
+      <label class="module-item">
+        <div><strong>Permitir nuevos registros</strong><span>Habilita la creación de perfiles desde /entrar.</span></div>
+        <span class="switch"><input type="checkbox" name="allow_registration"{% if allow_registration %} checked{% endif %}><span class="switch-slider"></span></span>
+      </label>
+      {% endif %}
+      <div class="row">
+        <button type="submit" class="btn btn-primary">Guardar perfil</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Módulos -->
+  <section data-tab-panel="set-modules" class="stack" hidden>
+    <form method="post" action="/ajustes/modulos" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+      <div class="preset-row">
+        <button type="button" class="btn btn-sm" data-module-preset="personal">Solo Finanzas Personales</button>
+        <button type="button" class="btn btn-sm" data-module-preset="investments">Solo Inversión y Patrimonio</button>
+        <button type="button" class="btn btn-sm" data-module-preset="full">Completo</button>
+      </div>
+      <div class="module-list">
+        <label class="module-item"><div><strong>Inversiones</strong><span>Activos, operaciones, análisis y mapa de calor.</span></div><span class="switch"><input type="checkbox" name="mod_inversiones" data-module="inversiones"{% if mods.inversiones is not defined or mods.inversiones %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Movimientos bancarios</strong><span>Ingresos, gastos, importación CSV/OFX/PDF y reglas.</span></div><span class="switch"><input type="checkbox" name="mod_movimientos" data-module="movimientos"{% if mods.movimientos is not defined or mods.movimientos %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Presupuestos</strong><span>Límites mensuales por categoría.</span></div><span class="switch"><input type="checkbox" name="mod_presupuestos" data-module="presupuestos"{% if mods.presupuestos is not defined or mods.presupuestos %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Recurrentes y calendario</strong><span>Nóminas, suscripciones y previsión mensual.</span></div><span class="switch"><input type="checkbox" name="mod_recurrentes" data-module="recurrentes"{% if mods.recurrentes is not defined or mods.recurrentes %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Metas de ahorro</strong><span>Objetivos financieros con seguimiento.</span></div><span class="switch"><input type="checkbox" name="mod_metas" data-module="metas"{% if mods.metas is not defined or mods.metas %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Pasivos y deudas</strong><span>Hipotecas, préstamos y tarjetas.</span></div><span class="switch"><input type="checkbox" name="mod_pasivos" data-module="pasivos"{% if mods.pasivos is not defined or mods.pasivos %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Gastos compartidos</strong><span>Grupos y liquidaciones estilo Splitwise.</span></div><span class="switch"><input type="checkbox" name="mod_compartidos" data-module="compartidos"{% if mods.compartidos is not defined or mods.compartidos %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Rebalanceo</strong><span>Asignación objetivo vs actual.</span></div><span class="switch"><input type="checkbox" name="mod_rebalanceo" data-module="rebalanceo"{% if mods.rebalanceo is not defined or mods.rebalanceo %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Fiscalidad</strong><span>Plusvalías FIFO y resumen anual.</span></div><span class="switch"><input type="checkbox" name="mod_fiscalidad" data-module="fiscalidad"{% if mods.fiscalidad is not defined or mods.fiscalidad %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>FIRE</strong><span>Independencia financiera y proyecciones.</span></div><span class="switch"><input type="checkbox" name="mod_fire" data-module="fire"{% if mods.fire is not defined or mods.fire %} checked{% endif %}><span class="switch-slider"></span></span></label>
+        <label class="module-item"><div><strong>Voz e IA</strong><span>Dictado por micrófono y asistencia BYOK.</span></div><span class="switch"><input type="checkbox" name="mod_voz_ia" data-module="voz_ia"{% if mods.voz_ia is not defined or mods.voz_ia %} checked{% endif %}><span class="switch-slider"></span></span></label>
+      </div>
+      <div class="row">
+        <button type="submit" class="btn btn-primary">Guardar módulos</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Colores y tema -->
+  <section data-tab-panel="set-colors" class="stack" hidden>
+    <div class="field">
+      <label>Tema visual</label>
+      <div class="row">
+        <button type="button" class="btn btn-sm" data-set-theme="midnight-blue"><span class="theme-swatch swatch-midnight-blue"></span>Midnight Blue</button>
+        <button type="button" class="btn btn-sm" data-set-theme="midas-dark"><span class="theme-swatch swatch-midas-dark"></span>Ébano Dorado</button>
+        <button type="button" class="btn btn-sm" data-set-theme="oled-black"><span class="theme-swatch swatch-oled-black"></span>OLED Negro</button>
+        <button type="button" class="btn btn-sm" data-set-theme="nordic-slate"><span class="theme-swatch swatch-nordic-slate"></span>Pizarra Nórdico</button>
+        <button type="button" class="btn btn-sm" data-set-theme="vintage-light"><span class="theme-swatch swatch-vintage-light"></span>Papel Sepia</button>
+        <button type="button" class="btn btn-sm" data-set-theme="olympus-light"><span class="theme-swatch swatch-olympus-light"></span>Mármol Olimpo</button>
+        <button type="button" class="btn btn-sm" data-set-theme="clean-light"><span class="theme-swatch swatch-clean-light"></span>Claro Limpio</button>
+      </div>
+    </div>
+    <form method="post" action="/ajustes/colores" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+      <div class="form-grid">
+        <div class="field"><label for="c-gain">Positivo</label><input id="c-gain" type="color" name="color_gain" value="{{ color_gain|default('#34d399') }}"></div>
+        <div class="field"><label for="c-loss">Negativo</label><input id="c-loss" type="color" name="color_loss" value="{{ color_loss|default('#f87171') }}"></div>
+        <div class="field"><label for="c-accent">Acento</label><input id="c-accent" type="color" name="color_accent" value="{{ color_accent|default('#4f8ef7') }}"></div>
+      </div>
+      <div class="row"><button type="submit" class="btn btn-primary">Guardar colores</button></div>
+    </form>
+    <label class="module-item">
+      <div><strong>Reducir animaciones</strong><span>Desactiva transiciones, contadores rodantes y efectos de entrada.</span></div>
+      <span class="switch"><input type="checkbox" id="toggle-reduced-motion" data-action="toggle-reduced-motion"><span class="switch-slider"></span></span>
+    </label>
+    <div class="module-item">
+      <div><strong>Tamaño de texto</strong><span>Escala tipográfica persistente en este navegador.</span></div>
+      <div class="row" role="group" aria-label="Tamaño de texto">
+        <button type="button" class="btn btn-sm" data-set-text-size="normal">Normal</button>
+        <button type="button" class="btn btn-sm" data-set-text-size="large">Grande</button>
+        <button type="button" class="btn btn-sm" data-set-text-size="very-large">Muy grande</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Copias de seguridad -->
+  <section data-tab-panel="set-backups" class="stack" hidden>
+    <div class="row">
+      <form method="post" action="/ajustes/backup">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+        <button type="submit" class="btn btn-primary">Crear backup SQLite</button>
+      </form>
+      <a href="/ajustes/export/json" class="btn">Exportar JSON v2</a>
+    </div>
+    <details class="accordion" data-key="bk-encrypted">
+      <summary>Backup cifrado con contraseña</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/backup-cifrado" class="form-grid mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="field">
+            <label for="bk-pw">Contraseña de cifrado</label>
+            <input id="bk-pw" type="password" name="password" required minlength="8">
+          </div>
+          <div class="field" style="justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary">Descargar cifrado</button>
+          </div>
+        </form>
+      </div>
+    </details>
+    <details class="accordion" data-key="bk-restore">
+      <summary>Importar backup JSON v2</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/import/json" enctype="multipart/form-data" class="form-grid mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="field">
+            <label for="bk-file">Archivo JSON</label>
+            <input id="bk-file" type="file" name="file" accept=".json" required>
+          </div>
+          <div class="field" style="justify-content: flex-end;">
+            <button type="submit" class="btn">Importar</button>
+          </div>
+        </form>
+      </div>
+    </details>
+  </section>
+
+  <!-- BYOK Wizards -->
+  <section data-tab-panel="set-byok" class="stack" hidden>
+    <p class="small muted">Todas las integraciones son opcionales y solo usan tus propias claves locales (BYOK).</p>
+
+    <details class="accordion" data-key="byok-telegram" open>
+      <summary>Telegram Bot (/vincular)</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/byok/telegram" class="stack mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="form-grid">
+            <div class="field">
+              <label for="tg-token">Bot Token</label>
+              <input id="tg-token" type="password" name="telegram_token" placeholder="123456:ABC…">
+            </div>
+            <div class="field">
+              <label for="tg-code">Código de vinculación</label>
+              <input id="tg-code" type="text" readonly value="{{ telegram_link_code|default('—') }}">
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            <button type="button" class="btn btn-sm" data-action="test-byok" data-endpoint="/api/byok/telegram/test" data-output="test-tg">Probar</button>
+            <span id="test-tg" class="test-status"></span>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <details class="accordion" data-key="byok-market">
+      <summary>Datos de mercado (Market BYOK)</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/byok/market" class="stack mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="form-grid">
+            <div class="field"><label for="mk-av">Alpha Vantage API Key</label><input id="mk-av" type="password" name="alpha_vantage_key"></div>
+            <div class="field"><label for="mk-fh">Finnhub API Key</label><input id="mk-fh" type="password" name="finnhub_key"></div>
+            <div class="field"><label for="mk-cg">CoinGecko API Key</label><input id="mk-cg" type="password" name="coingecko_key"></div>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            <button type="button" class="btn btn-sm" data-action="test-byok" data-endpoint="/api/byok/market/test" data-output="test-mk">Probar</button>
+            <span id="test-mk" class="test-status"></span>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <details class="accordion" data-key="byok-stt">
+      <summary>Transcripción de voz (STT)</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/byok/stt" class="stack mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="form-grid">
+            <div class="field"><label for="stt-url">Endpoint Whisper / STT</label><input id="stt-url" type="text" name="stt_endpoint" placeholder="https://api.openai.com/v1/audio/transcriptions"></div>
+            <div class="field"><label for="stt-key">API Key</label><input id="stt-key" type="password" name="stt_key"></div>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            <button type="button" class="btn btn-sm" data-action="test-byok" data-endpoint="/api/byok/stt/test" data-output="test-stt">Probar</button>
+            <span id="test-stt" class="test-status"></span>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <details class="accordion" data-key="byok-ai">
+      <summary>Asistente IA (OpenAI-compatible / local)</summary>
+      <div class="accordion-body">
+        <form method="post" action="/ajustes/byok/ai" class="stack mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <div class="form-grid">
+            <div class="field"><label for="ai-url">Base URL</label><input id="ai-url" type="text" name="ai_endpoint" placeholder="http://127.0.0.1:11434/v1"></div>
+            <div class="field"><label for="ai-model">Modelo</label><input id="ai-model" type="text" name="ai_model" placeholder="qwen2.5:7b"></div>
+            <div class="field"><label for="ai-key">API Key (opcional en local)</label><input id="ai-key" type="password" name="ai_key"></div>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            <button type="button" class="btn btn-sm" data-action="test-byok" data-endpoint="/api/byok/ai/test" data-output="test-ai">Probar</button>
+            <span id="test-ai" class="test-status"></span>
+          </div>
+        </form>
+      </div>
+    </details>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Recurrentes — Midas{% endblock %}
+{% block page_title %}Recurrentes{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/recurrentes/nuevo" data-modal-title="Nuevo recurrente">
+    {{ icon("plus", 15) }}<span>Recurrente</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de recurrentes" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/recurrentes" class="sub-tab is-active">{{ icon("list", 15) }}<span>Lista</span></a>
+  <a href="/calendario" class="sub-tab">{{ icon("calendar", 15) }}<span>Calendario</span></a>
+</nav>
+
+{% if pending_items %}
+  {% include "partials/pending.html" %}
+{% endif %}
+
+<!-- Hero Bento Summary -->
+<section class="hero-grid" aria-label="Resumen de recurrentes">
+  <div class="hero-main">
+    <div>
+      <div class="hero-eyebrow">{{ icon("repeat", 14) }}<span>Flujo mensual recurrente</span></div>
+      <div class="hero-number mt-1" data-money>{{ summary.net_monthly_fmt|default(recurring|length ~ ' activos') }}</div>
+      <div class="hero-meta mt-1">
+        <span class="badge badge-accent">{{ recurring|default([])|length }} configurados</span>
+        <span class="xs muted">Suscripciones, nóminas y cobros periódicos</span>
+      </div>
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="hero-stat-card">
+      <span class="kpi-label">Ingresos fijos / mes</span>
+      <div class="hero-stat-value pos" data-money>{{ summary.income_monthly_fmt|default('—') }}</div>
+    </div>
+    <div class="hero-stat-card">
+      <span class="kpi-label">Gastos fijos / mes</span>
+      <div class="hero-stat-value neg" data-money>{{ summary.expense_monthly_fmt|default('—') }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="holding-group">
+  {% if recurring %}
+  <div class="holding-list">
+    {% for r in recurring %}
+    {% set rname = r.name|default(r.description|default('Recurrente')) %}
+    {% set hue = (loop.index0 * 61 + (rname|length) * 17) % 360 %}
+    <div class="holding">
+      <div class="holding-main">
+        <span class="avatar-circle" style="--h: {{ hue }};">{{ rname[:2]|upper }}</span>
+        <div class="holding-info">
+          <span class="holding-name">{{ rname }}</span>
+          <span class="holding-sub">{{ r.frequency }} · Próxima: {{ r.next_date|default('—') }}</span>
+        </div>
+      </div>
+      <div class="holding-metric holding-metric--extra">
+        <span class="holding-metric-label">Frecuencia</span>
+        <span class="badge">{{ r.frequency }}</span>
+      </div>
+      <div class="holding-metric holding-metric--extra">
+        <span class="holding-metric-label">Estado</span>
+        <span class="badge {% if r.active|default(true) %}badge-pos{% else %}badge-warn{% endif %}">
+          {% if r.active|default(true) %}Activo{% else %}Pausado{% endif %}
+        </span>
+      </div>
+      <div class="holding-metric">
+        <strong class="num {% if r.is_income %}pos{% else %}neg{% endif %}" data-money>{{ r.amount_fmt|default(r.amount) }}</strong>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">No hay suscripciones ni recurrentes configurados.</div>
+  {% endif %}
+</section>
+{% endblock %}

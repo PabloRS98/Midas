@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Importar extracto bancario — Midas{% endblock %}
+{% block page_title %}Importar extracto bancario{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/transacciones" class="btn btn-sm">← Movimientos</a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Sube tu extracto CSV, OFX o PDF (Revolut)</h2>
+      <p class="card-sub">Las reglas automáticas categorizan cada movimiento y evitan duplicados.</p>
+    </div>
+  </div>
+  <form method="post" action="/transacciones/importar" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="bank-fmt">Banco / formato</label>
+        <select id="bank-fmt" name="bank">
+          <option value="auto">Detectar automáticamente</option>
+          <option value="revolut">Revolut (CSV / PDF)</option>
+          <option value="bbva">BBVA</option>
+          <option value="santander">Santander</option>
+          <option value="caixabank">CaixaBank</option>
+          <option value="ing">ING</option>
+          <option value="n26">N26</option>
+          <option value="ofx">OFX / QFX</option>
+          <option value="generic">CSV genérico</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="bank-file">Archivo</label>
+        <input id="bank-file" type="file" name="file" accept=".csv,.ofx,.qfx,.pdf,.txt" required>
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn btn-primary">Analizar e importar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

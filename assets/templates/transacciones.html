@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Movimientos — Midas{% endblock %}
+{% block page_title %}Movimientos{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/transacciones/importar" class="btn btn-sm">
+    {{ icon("upload", 15) }}<span>Importar</span>
+  </a>
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/transacciones/nuevo" data-modal-title="Nuevo movimiento">
+    {{ icon("plus", 15) }}<span>Movimiento</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de movimientos" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/transacciones" class="sub-tab is-active">{{ icon("wallet", 15) }}<span>Movimientos</span></a>
+  <a href="/categorias" class="sub-tab">{{ icon("tags", 15) }}<span>Categorías</span></a>
+  <a href="/reglas" class="sub-tab">{{ icon("sliders", 15) }}<span>Reglas</span></a>
+</nav>
+
+{% if summary %}
+<section class="kpi-strip" aria-label="Resumen mensual">
+  <div class="kpi-card">
+    <span class="kpi-label">Ingresos</span>
+    <span class="big-number pos" data-money>{{ summary.income_fmt|default('0,00 €') }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Gastos</span>
+    <span class="big-number neg" data-money>{{ summary.expense_fmt|default('0,00 €') }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Balance</span>
+    <span class="big-number" data-money>{{ summary.net_fmt|default('0,00 €') }}</span>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <form method="get" action="/transacciones" class="filter-bar" hx-get="/transacciones" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true">
+    <input type="search" name="q" value="{{ q|default('') }}" placeholder="Buscar concepto o nota…">
+    <input type="month" name="mes" value="{{ mes|default('') }}">
+    <select name="tipo">
+      <option value="">Todos</option>
+      <option value="ingreso"{% if tipo == 'ingreso' %} selected{% endif %}>Ingresos</option>
+      <option value="gasto"{% if tipo == 'gasto' %} selected{% endif %}>Gastos</option>
+      <option value="traspaso"{% if tipo == 'traspaso' %} selected{% endif %}>Traspasos</option>
+    </select>
+    <button type="submit" class="btn btn-sm">{{ icon("filter", 14) }}<span>Filtrar</span></button>
+  </form>
+</section>
+
+<section class="card">
+  <details class="accordion" data-key="tx-transfer">
+    <summary>Transferencia entre cuentas / multimoneda</summary>
+    <div class="accordion-body">
+      <form method="post" action="/transacciones/transferencia" class="form-grid mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+        <div class="field">
+          <label for="tr-src">Cuenta origen</label>
+          <select id="tr-src" name="source_account_id" required>
+            {% for acc in accounts|default([]) %}
+            <option value="{{ acc.id }}">{{ acc.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="tr-tgt">Cuenta destino</label>
+          <select id="tr-tgt" name="target_account_id" required>
+            {% for acc in accounts|default([]) %}
+            <option value="{{ acc.id }}">{{ acc.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="tr-src-ccy">Divisa origen</label>
+          <input id="tr-src-ccy" type="text" name="source_currency" value="{{ base_currency|default('EUR') }}" maxlength="6" required>
+        </div>
+        <div class="field">
+          <label for="tr-tgt-ccy">Divisa destino</label>
+          <input id="tr-tgt-ccy" type="text" name="target_currency" value="{{ base_currency|default('EUR') }}" maxlength="6" required>
+        </div>
+        <div class="field">
+          <label for="tr-amt">Importe</label>
+          <input id="tr-amt" type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
+        </div>
+        <div class="field">
+          <label for="tr-fx">Tipo de cambio (opcional)</label>
+          <input id="tr-fx" type="number" step="0.00001" min="0.00001" name="exchange_rate" placeholder="Ej. 1.0855">
+        </div>
+        <div class="field">
+          <label for="tr-fee">Comisión (opcional)</label>
+          <input id="tr-fee" type="number" step="0.01" min="0" name="fee_amount" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label for="tr-date">Fecha</label>
+          <input id="tr-date" type="date" name="date" value="{{ today|default('') }}" required>
+        </div>
+        <div class="field">
+          <label for="tr-desc">Descripción (opcional)</label>
+          <input id="tr-desc" type="text" name="description" placeholder="Traspaso entre cuentas">
+        </div>
+        <div class="field" style="justify-content: flex-end;">
+          <button type="submit" class="btn btn-primary">Transferir</button>
+        </div>
+      </form>
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  {% if transactions %}
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Concepto</th>
+          <th>Categoría</th>
+          <th>Cuenta</th>
+          <th class="num">Importe</th>
+          <th class="num"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        {% set cat_color = t.category_color|default('') %}
+        <tr>
+          <td data-label="Fecha" class="small muted num">{{ t.tx_date|default(t.date) }}</td>
+          <td data-label="Concepto"><strong>{{ t.description|default(t.concept) }}</strong></td>
+          <td data-label="Categoría">
+            <span class="cat-pill"{% if cat_color %} style="--cat-color: {{ cat_color }};"{% endif %}>
+              <span class="cat-dot"></span>
+              {{ t.category_name|default('Sin categoría') }}
+            </span>
+          </td>
+          <td data-label="Cuenta" class="small muted">{{ t.account_name|default('—') }}</td>
+          <td data-label="Importe" class="num {% if t.is_income %}pos{% elif t.is_expense %}neg{% endif %}" data-money>
+            <strong>{{ t.amount_fmt|default(t.amount) }}</strong>
+          </td>
+          <td data-label="Acción" class="num">
+            <form method="post" action="/transacciones/{{ t.id }}/borrar" data-confirm="¿Eliminar este movimiento?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+              <button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Borrar" aria-label="Borrar">
+                {{ icon("trash-2", 15) }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">No hay movimientos en este periodo. Añade uno manualmente, por voz o importa tu extracto bancario.</div>
+  {% endif %}
+</section>
+{% endblock %}

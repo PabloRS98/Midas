@@ -1,0 +1,34 @@
+<div class="stack">
+  {% if message %}
+  <p class="muted small">{{ message }}</p>
+  {% endif %}
+  {% if body_html %}
+  {{ body_html|safe }}
+  {% elif fields %}
+  <form method="{{ method|default('post') }}" action="{{ action|default('#') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    {% for f in fields %}
+    <div class="field">
+      <label for="modal-{{ f.name }}">{{ f.label }}</label>
+      {% if f.kind == 'select' %}
+      <select id="modal-{{ f.name }}" name="{{ f.name }}"{% if f.required %} required{% endif %}>
+        {% for opt in f.options|default([]) %}
+        <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+      {% elif f.kind == 'textarea' %}
+      <textarea id="modal-{{ f.name }}" name="{{ f.name }}" rows="3"{% if f.required %} required{% endif %}>{{ f.value|default('') }}</textarea>
+      {% else %}
+      <input id="modal-{{ f.name }}" type="{{ f.kind|default('text') }}" name="{{ f.name }}" value="{{ f.value|default('') }}"{% if f.placeholder %} placeholder="{{ f.placeholder }}"{% endif %}{% if f.step %} step="{{ f.step }}"{% endif %}{% if f.required %} required{% endif %}>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="row-between mt-2">
+      <button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">{{ submit_label|default('Guardar') }}</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty-inline">Sin contenido disponible.</div>
+  {% endif %}
+</div>

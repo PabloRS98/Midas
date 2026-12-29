@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Importar operaciones — Midas{% endblock %}
+{% block page_title %}Importar desde broker{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/operaciones" class="btn btn-sm">← Operaciones</a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Sube el extracto de tu broker</h2>
+      <p class="card-sub">Compatible con DEGIRO, Interactive Brokers (IBKR), Trade Republic, MyInvestor, Indexa y CSV genérico.</p>
+    </div>
+  </div>
+  <form method="post" action="/operaciones/importar" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="broker-fmt">Formato / broker</label>
+        <select id="broker-fmt" name="broker">
+          <option value="auto">Detectar automáticamente</option>
+          <option value="degiro">DEGIRO (CSV)</option>
+          <option value="ibkr">Interactive Brokers (CSV)</option>
+          <option value="trade_republic">Trade Republic (CSV)</option>
+          <option value="myinvestor">MyInvestor (CSV)</option>
+          <option value="generic">CSV genérico</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="broker-file">Archivo CSV</label>
+        <input id="broker-file" type="file" name="file" accept=".csv,.txt" required>
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn btn-primary">Previsualizar e importar</button>
+    </div>
+  </form>
+</section>
+
+{% if preview_rows %}
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Vista previa ({{ preview_rows|length }} filas)</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead>
+        <tr><th>Fecha</th><th>Activo</th><th>Tipo</th><th class="num">Unidades</th><th class="num">Precio</th></tr>
+      </thead>
+      <tbody>
+        {% for r in preview_rows %}
+        <tr>
+          <td data-label="Fecha">{{ r.date }}</td>
+          <td data-label="Activo">{{ r.asset }}</td>
+          <td data-label="Tipo">{{ r.type }}</td>
+          <td data-label="Unidades" class="num">{{ r.quantity }}</td>
+          <td data-label="Precio" class="num" data-money>{{ r.price }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

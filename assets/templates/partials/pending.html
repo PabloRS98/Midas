@@ -1,0 +1,31 @@
+{% if pending_items %}
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Pendientes de confirmar</h2>
+    <span class="badge badge-warn">{{ pending_items|length }}</span>
+  </div>
+  <div class="stack">
+    {% for p in pending_items %}
+    <div class="row-between">
+      <div>
+        <strong>{{ p.title|default(p.name) }}</strong>
+        <div class="xs muted">{{ p.date|default('') }}{% if p.subtitle %} · {{ p.subtitle }}{% endif %}</div>
+      </div>
+      <div class="row">
+        {% if p.amount_fmt %}<span class="num" data-money>{{ p.amount_fmt }}</span>{% endif %}
+        <form method="post" action="{{ p.confirm_url|default('/recurrentes/confirmar/' ~ p.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <button type="submit" class="btn btn-primary btn-sm">Confirmar</button>
+        </form>
+        {% if p.skip_url %}
+        <form method="post" action="{{ p.skip_url }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <button type="submit" class="btn btn-ghost btn-sm">Omitir</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Duplicados — Midas{% endblock %}
+{% block page_title %}Posibles activos duplicados{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/activos" class="btn btn-sm">{{ icon("chevron-left", 15) }}<span>Activos</span></a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Fusión segura de activos</h2>
+      <p class="card-sub">Detectamos coincidencias por ISIN, ticker normalizado o nombre similar.</p>
+    </div>
+  </div>
+  {% if pairs %}
+  <div class="stack">
+    {% for p in pairs %}
+    <div class="card" style="background: var(--bg);">
+      <div class="row-between">
+        <div>
+          <strong>{{ p.a.name }}</strong> <span class="xs muted mono">({{ p.a.ticker|default(p.a.isin|default('—')) }})</span>
+          <span class="muted"> {{ icon("arrow-left-right", 14) }} </span>
+          <strong>{{ p.b.name }}</strong> <span class="xs muted mono">({{ p.b.ticker|default(p.b.isin|default('—')) }})</span>
+          <div class="xs muted mt-1">Motivo: {{ p.reason|default('Similitud de nombre o identificador') }}</div>
+        </div>
+        <form method="post" action="/activos/fusionar" data-confirm="¿Fusionar estos dos activos? Sus operaciones se combinarán.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <input type="hidden" name="keep_id" value="{{ p.a.id }}">
+          <input type="hidden" name="merge_id" value="{{ p.b.id }}">
+          <button type="submit" class="btn btn-primary btn-sm">Fusionar</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">No se han detectado activos duplicados. Tu catálogo está limpio.</div>
+  {% endif %}
+</section>
+{% endblock %}

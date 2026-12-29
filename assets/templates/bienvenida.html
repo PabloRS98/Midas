@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="{{ lang|default('es') }}" data-theme="{{ theme|default('midnight-blue') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0f">
+  <meta name="csrf-token" content="{{ csrf_token|default('') }}">
+  <title>Bienvenida — Midas</title>
+  <link rel="icon" type="image/png" href="/static/logo-128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="/static/js/tema.js"></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+{% set mods = modules|default({}) %}
+<div class="standalone-shell">
+  <div class="standalone-card">
+    <div class="row mb-2">
+      <img src="/static/logo-128.png" alt="Midas" width="36" height="36">
+      <div>
+        <h1 class="editorial-title">Bienvenido a Midas</h1>
+        <p class="small muted">Configura tu espacio en 3 pasos sencillos. Podrás cambiarlo siempre en Ajustes.</p>
+      </div>
+    </div>
+
+    <form method="post" action="/bienvenida" data-tabs>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab-target="step-1">1. Idioma, Moneda y Tema</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="step-2">2. Módulos</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="step-3">3. Colores</button>
+      </div>
+
+      <!-- Tab 1 -->
+      <section data-tab-panel="step-1" class="stack is-active">
+        <div class="form-grid">
+          <div class="field">
+            <label for="wb-lang">Idioma</label>
+            <select id="wb-lang" name="lang">
+              <option value="es"{% if lang != 'en' %} selected{% endif %}>Español</option>
+              <option value="en"{% if lang == 'en' %} selected{% endif %}>English</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wb-currency">Moneda principal</label>
+            <select id="wb-currency" name="base_currency">
+              <option value="EUR"{% if base_currency != 'USD' %} selected{% endif %}>EUR (€)</option>
+              <option value="USD"{% if base_currency == 'USD' %} selected{% endif %}>USD ($)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Tema visual (WCAG AA)</label>
+          <div class="row">
+            <button type="button" class="btn btn-sm" data-set-theme="midnight-blue"><span class="theme-swatch swatch-midnight-blue"></span>Midnight Blue</button>
+            <button type="button" class="btn btn-sm" data-set-theme="midas-dark"><span class="theme-swatch swatch-midas-dark"></span>Ébano Dorado</button>
+            <button type="button" class="btn btn-sm" data-set-theme="oled-black"><span class="theme-swatch swatch-oled-black"></span>OLED Negro</button>
+            <button type="button" class="btn btn-sm" data-set-theme="nordic-slate"><span class="theme-swatch swatch-nordic-slate"></span>Pizarra Nórdico</button>
+            <button type="button" class="btn btn-sm" data-set-theme="vintage-light"><span class="theme-swatch swatch-vintage-light"></span>Papel Sepia</button>
+            <button type="button" class="btn btn-sm" data-set-theme="olympus-light"><span class="theme-swatch swatch-olympus-light"></span>Mármol Olimpo</button>
+            <button type="button" class="btn btn-sm" data-set-theme="clean-light"><span class="theme-swatch swatch-clean-light"></span>Claro Limpio</button>
+          </div>
+        </div>
+        <div class="row-between mt-2">
+          <span class="xs muted">Paso 1 de 3</span>
+          <button type="button" class="btn btn-primary" data-action="tab-next" data-tab-target="step-2">Siguiente: Módulos →</button>
+        </div>
+      </section>
+
+      <!-- Tab 2: Módulos (3 presets + 11 toggles) -->
+      <section data-tab-panel="step-2" class="stack" hidden>
+        <p class="small muted">Elige un perfil rápido o activa solo los módulos que realmente uses:</p>
+        <div class="preset-row">
+          <button type="button" class="btn btn-sm" data-module-preset="personal">Solo Finanzas Personales</button>
+          <button type="button" class="btn btn-sm" data-module-preset="investments">Solo Inversión y Patrimonio</button>
+          <button type="button" class="btn btn-sm is-active" data-module-preset="full">Completo</button>
+        </div>
+
+        <div class="module-list">
+          <label class="module-item">
+            <div><strong>Inversiones</strong><span>Acciones, ETFs, fondos, cripto, cotizaciones y mapa de calor.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_inversiones" data-module="inversiones"{% if mods.inversiones is not defined or mods.inversiones %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Movimientos bancarios</strong><span>Ingresos, gastos, importación CSV/OFX/PDF y reglas automáticas.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_movimientos" data-module="movimientos"{% if mods.movimientos is not defined or mods.movimientos %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Presupuestos</strong><span>Límites mensuales por categoría con barras de consumo.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_presupuestos" data-module="presupuestos"{% if mods.presupuestos is not defined or mods.presupuestos %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Recurrentes y calendario</strong><span>Nóminas, suscripciones y previsión en calendario mensual.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_recurrentes" data-module="recurrentes"{% if mods.recurrentes is not defined or mods.recurrentes %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Metas de ahorro</strong><span>Objetivos con fecha límite, progreso y aportación mensual.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_metas" data-module="metas"{% if mods.metas is not defined or mods.metas %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Pasivos y deudas</strong><span>Hipotecas, préstamos y tarjetas restando del patrimonio neto.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_pasivos" data-module="pasivos"{% if mods.pasivos is not defined or mods.pasivos %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Gastos compartidos</strong><span>Grupos estilo Splitwise, deudas netas y liquidaciones.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_compartidos" data-module="compartidos"{% if mods.compartidos is not defined or mods.compartidos %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Rebalanceo</strong><span>Asignación objetivo vs actual con órdenes sugeridas.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_rebalanceo" data-module="rebalanceo"{% if mods.rebalanceo is not defined or mods.rebalanceo %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Fiscalidad</strong><span>Plusvalías FIFO, dividendos y resumen fiscal anual.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_fiscalidad" data-module="fiscalidad"{% if mods.fiscalidad is not defined or mods.fiscalidad %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>FIRE</strong><span>Independencia financiera, tasa de ahorro y simulador.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_fire" data-module="fire"{% if mods.fire is not defined or mods.fire %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+          <label class="module-item">
+            <div><strong>Voz e IA</strong><span>Dictado rápido por micrófono y asistencia BYOK opcional.</span></div>
+            <span class="switch"><input type="checkbox" name="mod_voz_ia" data-module="voz_ia"{% if mods.voz_ia is not defined or mods.voz_ia %} checked{% endif %}><span class="switch-slider"></span></span>
+          </label>
+        </div>
+
+        <div class="row-between mt-2">
+          <button type="button" class="btn btn-ghost" data-action="tab-next" data-tab-target="step-1">← Atrás</button>
+          <button type="button" class="btn btn-primary" data-action="tab-next" data-tab-target="step-3">Siguiente: Colores →</button>
+        </div>
+      </section>
+
+      <!-- Tab 3: Colores -->
+      <section data-tab-panel="step-3" class="stack" hidden>
+        <p class="small muted">Personaliza los colores de gráficos y acentos para tu perfil:</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="wb-c-gain">Color positivo (ganancias / ingresos)</label>
+            <input id="wb-c-gain" type="color" name="color_gain" value="{{ color_gain|default('#34d399') }}">
+          </div>
+          <div class="field">
+            <label for="wb-c-loss">Color negativo (pérdidas / gastos)</label>
+            <input id="wb-c-loss" type="color" name="color_loss" value="{{ color_loss|default('#f87171') }}">
+          </div>
+          <div class="field">
+            <label for="wb-c-accent">Color de acento principal</label>
+            <input id="wb-c-accent" type="color" name="color_accent" value="{{ color_accent|default('#4f8ef7') }}">
+          </div>
+        </div>
+        <div class="row-between mt-2">
+          <button type="button" class="btn btn-ghost" data-action="tab-next" data-tab-target="step-2">← Atrás</button>
+          <button type="submit" class="btn btn-primary">Guardar y empezar</button>
+        </div>
+      </section>
+    </form>
+  </div>
+</div>
+</body>
+</html>

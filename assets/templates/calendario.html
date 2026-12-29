@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Calendario — Midas{% endblock %}
+{% block page_title %}Calendario financiero{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/calendario?mes={{ prev_month|default('') }}" hx-get="/calendario?mes={{ prev_month|default('') }}" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true" class="btn btn-sm btn-icon" aria-label="Mes anterior">
+    {{ icon("chevron-left", 16) }}
+  </a>
+  <span class="badge badge-accent">{{ month_label|default('Mes actual') }}</span>
+  <a href="/calendario?mes={{ next_month|default('') }}" hx-get="/calendario?mes={{ next_month|default('') }}" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true" class="btn btn-sm btn-icon" aria-label="Mes siguiente">
+    {{ icon("chevron-right", 16) }}
+  </a>
+{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de recurrentes" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/recurrentes" class="sub-tab">{{ icon("list", 15) }}<span>Lista</span></a>
+  <a href="/calendario" class="sub-tab is-active">{{ icon("calendar", 15) }}<span>Calendario</span></a>
+</nav>
+
+<section class="hero-grid" aria-label="Resumen del mes">
+  <div class="hero-main">
+    <div>
+      <div class="hero-eyebrow">{{ icon("calendar", 14) }}<span>Previsión · {{ month_label|default('Mes actual') }}</span></div>
+      <div class="hero-number mt-1" data-money>{{ month_summary.net_fmt|default(month_label|default('Mes actual')) }}</div>
+      <div class="hero-meta mt-1">
+        <span class="xs muted">Cobros y pagos previstos para el periodo</span>
+      </div>
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="hero-stat-card">
+      <span class="kpi-label">Entradas previstas</span>
+      <div class="hero-stat-value pos" data-money>{{ month_summary.income_fmt|default('—') }}</div>
+    </div>
+    <div class="hero-stat-card">
+      <span class="kpi-label">Salidas previstas</span>
+      <div class="hero-stat-value neg" data-money>{{ month_summary.expense_fmt|default('—') }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="cal-grid">
+    <div class="cal-head">Lun</div>
+    <div class="cal-head">Mar</div>
+    <div class="cal-head">Mié</div>
+    <div class="cal-head">Jue</div>
+    <div class="cal-head">Vie</div>
+    <div class="cal-head">Sáb</div>
+    <div class="cal-head">Dom</div>
+
+    {% for cell in calendar_days|default([]) %}
+    <div class="cal-day{% if cell.is_today %} is-today{% endif %}{% if cell.empty %} is-empty{% endif %}">
+      {% if not cell.empty %}
+      <span class="cal-day-num">{{ cell.day }}</span>
+      {% for ev in cell.events|default([]) %}
+      <div class="cal-event {% if ev.is_income %}is-in{% else %}is-out{% endif %}" title="{{ ev.title }} {{ ev.amount_fmt|default('') }}">
+        {{ ev.title }}
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

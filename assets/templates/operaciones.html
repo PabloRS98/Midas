@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Operaciones — Midas{% endblock %}
+{% block page_title %}Operaciones{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/operaciones/importar" class="btn btn-sm">
+    {{ icon("upload", 15) }}<span>Importar CSV/PDF</span>
+  </a>
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/operaciones/nueva" data-modal-title="Nueva operación">
+    {{ icon("plus", 15) }}<span>Operación</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="chip-row" role="navigation" aria-label="Filtrar operaciones por tipo" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/operaciones" class="chip{% if not tipo %} is-active{% endif %}">Todas</a>
+  <a href="/operaciones?tipo=compra" class="chip{% if tipo == 'compra' %} is-active{% endif %}">Compra</a>
+  <a href="/operaciones?tipo=venta" class="chip{% if tipo == 'venta' %} is-active{% endif %}">Venta</a>
+  <a href="/operaciones?tipo=dividendo" class="chip{% if tipo == 'dividendo' %} is-active{% endif %}">Dividendo</a>
+  <a href="/operaciones?tipo=interes" class="chip{% if tipo == 'interes' %} is-active{% endif %}">Interés</a>
+  <a href="/operaciones?tipo=staking" class="chip{% if tipo == 'staking' %} is-active{% endif %}">Staking</a>
+  <a href="/operaciones?tipo=split" class="chip{% if tipo == 'split' %} is-active{% endif %}">Split</a>
+  <a href="/operaciones?tipo=traspaso" class="chip{% if tipo == 'traspaso' %} is-active{% endif %}">Traspaso</a>
+</div>
+
+<section class="holding-group">
+  {% if operations %}
+  {% set ns = namespace(last_month='') %}
+  <div class="holding-list">
+    {% for op in operations %}
+    {% set cur_month = (op.op_date|default(''))[:7] %}
+    {% if cur_month and cur_month != ns.last_month %}
+    {% set ns.last_month = cur_month %}
+    <div class="month-sep">
+      <span>{{ cur_month }}</span>
+      <span>Operaciones</span>
+    </div>
+    {% endif %}
+    {% set name = op.asset_name|default(op.ticker|default('—')) %}
+    {% set hue = (loop.index0 * 47 + (name|length) * 23) % 360 %}
+    {% set initials = (op.ticker|default(name))[:3]|upper %}
+    <div class="holding holding--op">
+      <div class="holding-main">
+        <span class="avatar-circle" style="--h: {{ hue }};">{{ initials }}</span>
+        <div class="holding-info">
+          <span class="holding-name">{{ name }}</span>
+          <span class="holding-sub">{{ op.op_date }} · {{ op.quantity }} uds @ <span data-money>{{ op.price_fmt|default(op.price) }}</span></span>
+        </div>
+      </div>
+      <div>
+        <span class="badge {% if op.op_type == 'compra' %}badge-accent{% elif op.op_type == 'venta' %}badge-warn{% elif op.op_type == 'dividendo' or op.op_type == 'interes' %}badge-pos{% endif %}">
+          {{ op.op_type }}
+        </span>
+      </div>
+      <div class="holding-metric holding-metric--extra">
+        <span class="holding-metric-label">Unidades</span>
+        <span class="small num">{{ op.quantity }}</span>
+      </div>
+      <div class="holding-metric">
+        <strong class="num" data-money>{{ op.total_fmt|default('—') }}</strong>
+      </div>
+      <div class="holding-metric">
+        <form method="post" action="/operaciones/{{ op.id }}/borrar" data-confirm="¿Eliminar esta operación?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+          <button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Borrar" aria-label="Borrar">
+            {{ icon("trash-2", 15) }}
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">No hay operaciones registradas.</div>
+  {% endif %}
+</section>
+{% endblock %}

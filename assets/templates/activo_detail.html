@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.name|default('Activo') }} — Midas{% endblock %}
+{% block page_title %}{{ asset.name|default('Detalle de activo') }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/activos" class="btn btn-sm">← Activos</a>
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/operaciones/nueva?asset_id={{ asset.id }}" data-modal-title="Nueva operación">+ Operación</button>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-strip">
+  <div class="kpi-card">
+    <span class="kpi-label">Valor actual</span>
+    <span class="big-number" data-money>{{ asset.value_fmt|default('0,00 €') }}</span>
+    <span class="kpi-delta muted small mono">{{ asset.ticker|default('') }}{% if asset.isin %} · {{ asset.isin }}{% endif %}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Unidades</span>
+    <span class="big-number num">{{ asset.quantity_fmt|default('0') }}</span>
+    <span class="kpi-delta muted small">Coste medio: <span data-money>{{ asset.avg_cost_fmt|default('—') }}</span></span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Plusvalía latente</span>
+    <span class="big-number {% if asset.pnl_positive|default(true) %}pos{% else %}neg{% endif %}" data-money>{{ asset.pnl_fmt|default('0,00 €') }}</span>
+    <span class="kpi-delta pct {% if asset.pnl_positive|default(true) %}pos{% else %}neg{% endif %}">{{ asset.pnl_pct_fmt|default('0,0%') }}</span>
+  </div>
+</section>
+
+<details class="accordion" data-key="asset-chart" open>
+  <summary>Histórico de valoración</summary>
+  <div class="accordion-body">
+    <div class="chart-box chart-box--sm mt-2">
+      <canvas id="chart-asset-history" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-asset-history">{{ history_chart|default({"type":"line","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </div>
+</details>
+
+<details class="accordion" data-key="asset-ops" open>
+  <summary>Operaciones registradas</summary>
+  <div class="accordion-body">
+    {% if operations %}
+    <div class="table-wrap mt-2">
+      <table class="data-table apilable">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th class="num">Unidades</th>
+            <th class="num">Precio</th>
+            <th class="num">Comisión</th>
+            <th class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for op in operations %}
+          <tr>
+            <td data-label="Fecha">{{ op.op_date }}</td>
+            <td data-label="Tipo"><span class="badge">{{ op.op_type }}</span></td>
+            <td data-label="Unidades" class="num">{{ op.quantity }}</td>
+            <td data-label="Precio" class="num" data-money>{{ op.price_fmt|default(op.price) }}</td>
+            <td data-label="Comisión" class="num" data-money>{{ op.fee_fmt|default(op.fee) }}</td>
+            <td data-label="Total" class="num" data-money><strong>{{ op.total_fmt|default('—') }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-inline">Sin operaciones para este activo.</div>
+    {% endif %}
+  </div>
+</details>
+{% endblock %}

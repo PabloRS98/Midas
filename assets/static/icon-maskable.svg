@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Midas">
+  <defs>
+    <linearGradient id="goldMask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fae191"/>
+      <stop offset="48%" stop-color="#d9a83e"/>
+      <stop offset="100%" stop-color="#936818"/>
+    </linearGradient>
+    <radialGradient id="bgMask" cx="40%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#191f2e"/>
+      <stop offset="100%" stop-color="#080a0f"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgMask)"/>
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#goldMask)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="138" fill="none" stroke="rgba(217,168,62,0.28)" stroke-width="3"/>
+  <path d="M168 322 L192 204 L232 254 L256 184 L280 254 L320 204 L344 322 Z" fill="url(#goldMask)"/>
+  <rect x="172" y="336" width="168" height="22" rx="11" fill="url(#goldMask)"/>
+  <circle cx="256" cy="164" r="12" fill="#fae191"/>
+  <circle cx="188" cy="186" r="8" fill="#f2cf72"/>
+  <circle cx="324" cy="186" r="8" fill="#f2cf72"/>
+</svg>

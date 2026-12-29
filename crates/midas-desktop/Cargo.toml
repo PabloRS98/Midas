@@ -1,0 +1,39 @@
+[package]
+name = "midas-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tauri v2 desktop wrapper for Midas v2.0 (Local, SyncDocker, Remote)"
+
+[features]
+default = []
+gui = [
+    "dep:tauri",
+    "dep:tauri-build",
+    "dep:tauri-plugin-notification",
+    "dep:tauri-plugin-autostart",
+    "dep:tauri-plugin-dialog",
+]
+
+[dependencies]
+axum = "0.8"
+midas-core = { path = "../midas-core" }
+midas-server = { path = "../midas-server" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rusqlite = { version = "0.33", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "time", "net", "signal"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1.11", features = ["v4"] }
+
+# Optional Tauri v2 GUI dependencies (enabled with `--features gui`).
+# Kept optional so headless `cargo test --workspace` needs no WebKit/GTK system libs.
+tauri = { version = "2", features = ["tray-icon"], optional = true }
+tauri-plugin-notification = { version = "2", optional = true }
+tauri-plugin-autostart = { version = "2", optional = true }
+tauri-plugin-dialog = { version = "2", optional = true }
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }

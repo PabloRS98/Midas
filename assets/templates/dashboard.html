@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Resumen — Midas{% endblock %}
+{% block page_title %}Resumen{% endblock %}
+
+{% block topbar_actions %}
+  {% if m_inv %}
+  <button type="button" class="btn btn-sm btn-icon" id="btn-refresh-prices" data-action="refresh-prices" title="Actualizar cotizaciones" aria-label="Actualizar cotizaciones">
+    {{ icon("refresh-cw", 15) }}
+  </button>
+  {% endif %}
+  {% if m_mov %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/transacciones/nuevo" data-modal-title="Nuevo movimiento">
+    {{ icon("plus", 15) }}<span>Movimiento</span>
+  </button>
+  {% elif m_inv %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/operaciones/nueva" data-modal-title="Nueva operación">
+    {{ icon("plus", 15) }}<span>Operación</span>
+  </button>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% set mods = modules|default({}) %}
+{% set m_inv = mods.inversiones if mods.inversiones is defined else true %}
+{% set m_mov = mods.movimientos if mods.movimientos is defined else true %}
+{% set m_pre = mods.presupuestos if mods.presupuestos is defined else true %}
+{% set m_pas = mods.pasivos if mods.pasivos is defined else true %}
+
+{% if pending_items %}
+  {% include "partials/pending.html" %}
+{% endif %}
+
+<!-- Hero Bento Asymmetric Grid (v1 Soul) -->
+<section class="hero-grid" aria-label="Indicadores principales">
+  <div class="hero-main">
+    <div>
+      <div class="hero-eyebrow">{{ icon("wallet", 14) }}<span>Patrimonio neto · {{ base_currency|default('EUR') }}</span></div>
+      <div class="hero-number mt-1" data-money>{{ kpis.net_worth_fmt|default('0,00 €') }}</div>
+      <div class="hero-meta mt-1">
+        {% if kpis.net_worth_delta_fmt %}
+        <span class="badge {% if kpis.net_worth_positive|default(true) %}badge-pos{% else %}badge-neg{% endif %} pct">
+          {% if kpis.net_worth_positive|default(true) %}{{ icon("trending-up", 12) }}{% else %}{{ icon("trending-down", 12) }}{% endif %}
+          {{ kpis.net_worth_delta_fmt }}
+        </span>
+        {% endif %}
+        {% if m_pas %}
+        <span class="xs muted">Liquidez: <strong class="num" data-money>{{ kpis.cash_fmt|default('0,00 €') }}</strong></span>
+        <span class="xs muted">· Pasivos: <strong class="num" data-money>{{ kpis.liabilities_fmt|default('0,00 €') }}</strong></span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="sparkline-box">
+      <canvas id="chart-sparkline" data-chart data-sparkline="true"></canvas>
+      <script type="application/json" data-chart-for="chart-sparkline">{{ sparkline_chart|default(evolution_chart|default({"type":"line","data":{"labels":[],"datasets":[]}}))|tojson }}</script>
+    </div>
+  </div>
+
+  <div class="hero-side">
+    {% if m_inv %}
+    <div class="hero-stat-card">
+      <div class="row-between">
+        <span class="kpi-label">Inversiones y P&amp;L</span>
+        <span class="badge {% if kpis.pnl_positive|default(true) %}badge-pos{% else %}badge-neg{% endif %} pct">{{ kpis.pnl_pct_fmt|default('0,0%') }}</span>
+      </div>
+      <div class="hero-stat-value" data-money>{{ kpis.invested_fmt|default('0,00 €') }}</div>
+      <div class="small {% if kpis.pnl_positive|default(true) %}pos{% else %}neg{% endif %} num" data-money>
+        {{ kpis.pnl_fmt|default('0,00 €') }} acumulado
+      </div>
+    </div>
+    {% endif %}
+
+    {% if m_mov %}
+    <div class="hero-stat-card">
+      <div class="row-between">
+        <span class="kpi-label">Balance del mes</span>
+        <span class="badge badge-accent pct">Ahorro {{ kpis.savings_rate_fmt|default('0%') }}</span>
+      </div>
+      <div class="hero-stat-value {% if kpis.cashflow_positive is defined %}{% if kpis.cashflow_positive %}pos{% else %}neg{% endif %}{% endif %}" data-money>{{ kpis.cashflow_fmt|default('0,00 €') }}</div>
+      <div class="small muted">Flujo neto del mes actual</div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- 3-Column Open Chart Grid -->
+<section class="open-chart-grid" aria-label="Visualizaciones principales">
+  <article class="card" id="evolution-card">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title">Evolución</h2>
+        <span class="xs muted">Serie en {{ base_currency|default('EUR') }}</span>
+      </div>
+      <nav class="range-pills" aria-label="Rango temporal">
+        <a href="/?rango=1D" hx-get="/?rango=1D" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == '1D' %} is-active{% endif %}">1D</a>
+        <a href="/?rango=1W" hx-get="/?rango=1W" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == '1W' %} is-active{% endif %}">1S</a>
+        <a href="/?rango=1M" hx-get="/?rango=1M" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == '1M' %} is-active{% endif %}">1M</a>
+        <a href="/?rango=6M" hx-get="/?rango=6M" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == '6M' %} is-active{% endif %}">6M</a>
+        <a href="/?rango=1Y" hx-get="/?rango=1Y" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == '1Y' %} is-active{% endif %}">1A</a>
+        <a href="/?rango=MAX" hx-get="/?rango=MAX" hx-target="#evolution-card" hx-select="#evolution-card" hx-swap="outerHTML swap:60ms settle:160ms" hx-push-url="true" class="range-pill{% if range == 'MAX' or not range %} is-active{% endif %}">Todo</a>
+      </nav>
+    </div>
+    <div class="chart-box">
+      <canvas id="chart-evolution" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-evolution">{{ evolution_chart|default({"type":"line","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </article>
+
+  {% if m_inv %}
+  <article class="card">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title">Mapa de cartera</h2>
+        <span class="xs muted">Peso y rentabilidad</span>
+      </div>
+    </div>
+    <div id="heatmap" data-items='{{ heatmap_items|default([])|tojson }}'></div>
+  </article>
+
+  <article class="card">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title">Por tipo</h2>
+        <span class="xs muted">Distribución actual</span>
+      </div>
+    </div>
+    <div class="chart-box chart-box--donut">
+      <canvas id="chart-breakdown" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-breakdown">{{ breakdown_chart|default({"type":"doughnut","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </article>
+  {% endif %}
+</section>
+
+<!-- Secondary Sections Collapsed by Default -->
+{% if m_mov %}
+<details class="accordion" data-key="dash-cashflow">
+  <summary><span>{{ icon("chart-column", 16) }} &nbsp;Ingresos vs gastos mensuales</span></summary>
+  <div class="accordion-body">
+    <div class="chart-box chart-box--sm mt-2">
+      <canvas id="chart-cashflow" data-chart></canvas>
+      <script type="application/json" data-chart-for="chart-cashflow">{{ cashflow_chart|default({"type":"bar","data":{"labels":[],"datasets":[]}})|tojson }}</script>
+    </div>
+  </div>
+</details>
+{% endif %}
+
+{% if m_pre %}
+<details class="accordion" data-key="dash-budgets">
+  <summary><span>{{ icon("target", 16) }} &nbsp;Presupuestos del mes</span></summary>
+  <div class="accordion-body">
+    {% if budgets_summary %}
+    <div class="stack mt-2">
+      {% for b in budgets_summary %}
+      <div>
+        <div class="row-between small">
+          <strong>{{ b.category }}</strong>
+          <span class="num" data-money>{{ b.spent_fmt }} / {{ b.limit_fmt }}</span>
+        </div>
+        <div class="progress mt-1 {% if b.pct >= 100 %}is-over{% elif b.pct >= 80 %}is-warn{% else %}is-ok{% endif %}">
+          <span style="width: {{ b.bar_pct|default(b.pct) }}%;"></span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">Sin presupuestos configurados. <a href="/presupuestos" class="pos">Crear uno</a>.</div>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
+{% endblock %}

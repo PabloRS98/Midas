@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon -%}
+{% block title %}Categorías — Midas{% endblock %}
+{% block page_title %}Categorías{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/transacciones" class="btn btn-sm">{{ icon("chevron-left", 15) }}<span>Movimientos</span></a>
+{% endblock %}
+
+{% block content %}
+<nav class="sub-tabs" aria-label="Secciones de movimientos" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/transacciones" class="sub-tab">{{ icon("wallet", 15) }}<span>Movimientos</span></a>
+  <a href="/categorias" class="sub-tab is-active">{{ icon("tags", 15) }}<span>Categorías</span></a>
+  <a href="/reglas" class="sub-tab">{{ icon("sliders", 15) }}<span>Reglas</span></a>
+</nav>
+
+<section class="card">
+  <h2 class="card-title mb-2">Nueva categoría</h2>
+  <form method="post" action="/categorias" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="field">
+      <label for="cat-name">Nombre</label>
+      <input id="cat-name" type="text" name="name" required placeholder="Ej. Restaurantes">
+    </div>
+    <div class="field">
+      <label for="cat-kind">Tipo</label>
+      <select id="cat-kind" name="kind">
+        <option value="gasto">Gasto</option>
+        <option value="ingreso">Ingreso</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="cat-color">Color</label>
+      <input id="cat-color" type="color" name="color" value="#4f8ef7">
+    </div>
+    <div class="field" style="justify-content: flex-end;">
+      <button type="submit" class="btn btn-primary">{{ icon("plus", 15) }}<span>Añadir</span></button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  {% if categories %}
+  <div class="table-wrap">
+    <table class="data-table apilable">
+      <thead><tr><th>Nombre</th><th>Tipo</th><th class="num"></th></tr></thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <td data-label="Nombre">
+            <span class="cat-pill"{% if c.color %} style="--cat-color: {{ c.color }};"{% endif %}>
+              <span class="cat-dot"></span>
+              <strong>{{ c.name }}</strong>
+            </span>
+          </td>
+          <td data-label="Tipo"><span class="badge">{{ c.kind|default('gasto') }}</span></td>
+          <td data-label="Acción" class="num">
+            <form method="post" action="/categorias/{{ c.id }}/borrar" data-confirm="¿Eliminar esta categoría?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+              <button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Borrar" aria-label="Borrar">
+                {{ icon("trash-2", 15) }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">No hay categorías definidas todavía.</div>
+  {% endif %}
+</section>
+{% endblock %}
