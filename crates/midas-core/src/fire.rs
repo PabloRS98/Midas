@@ -229,6 +229,7 @@ struct McAccumulationOutput {
     success_rate_pct: f64,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_mc_accumulation(
     start: f64,
     monthly_contribution: f64,
@@ -255,13 +256,13 @@ fn run_mc_accumulation(
     for _ in 0..scenarios {
         let mut val = start;
         buckets[0].push(val);
-        for year in 1..=horizon_years as usize {
+        for bucket in buckets.iter_mut().take(horizon_years as usize + 1).skip(1) {
             for _ in 0..12 {
                 let z = rng.next_standard_normal();
                 let growth = (drift + vol_step * z).exp();
                 val = (val * growth + monthly_contribution).max(0.0);
             }
-            buckets[year].push(val);
+            bucket.push(val);
         }
         if val >= fire_target {
             successes += 1;

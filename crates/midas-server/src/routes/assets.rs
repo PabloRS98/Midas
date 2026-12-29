@@ -423,12 +423,10 @@ pub async fn asset_detail(
                     val_eur = -val_eur;
                 }
                 let avg_cost = avg_override
-                    .or_else(|| {
-                        if qty > 0.0 && op_cost > 0.0 {
-                            Some(op_cost / qty)
-                        } else {
-                            None
-                        }
+                    .or(if qty > 0.0 && op_cost > 0.0 {
+                        Some(op_cost / qty)
+                    } else {
+                        None
                     })
                     .unwrap_or(0.0);
                 let cost_eur = crate::fx::to_eur(avg_cost * qty, &currency, &fx_rates);

@@ -96,6 +96,7 @@ impl DesktopConfig {
     }
 
     /// Save configuration as pretty-printed JSON.
+    #[allow(dead_code)]
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;

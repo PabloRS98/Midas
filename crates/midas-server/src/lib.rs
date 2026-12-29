@@ -225,6 +225,23 @@ pub fn build_router(state: AppState) -> Router {
             "/api/byok/{service}/test",
             post(settings::test_service_post),
         )
+        // Auto-updater API (GitHub Releases)
+        .route(
+            "/api/actualizaciones/estado",
+            get(settings::updates_status_get),
+        )
+        .route(
+            "/api/actualizaciones/buscar",
+            post(settings::updates_check_post),
+        )
+        .route(
+            "/api/actualizaciones/config",
+            post(settings::updates_config_post),
+        )
+        .route(
+            "/api/actualizaciones/aplicar",
+            post(settings::updates_apply_post),
+        )
         // Command Palette API
         .route("/api/paleta", get(palette::palette_get))
         .route("/api/paleta/ejecutar", post(palette::palette_execute))

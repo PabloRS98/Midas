@@ -698,6 +698,7 @@
       initTabs(document);
       initAccordions(document);
       initAssetsPage();
+      initUpdatesCard();
       syncTextSizeButtons();
       if (window.MidasCharts && typeof window.MidasCharts.renderAll === "function") {
         window.MidasCharts.renderAll(document, false);
@@ -718,6 +719,7 @@
       initTabs(document);
       initAccordions(document);
       initAssetsPage();
+      initUpdatesCard();
       syncTextSizeButtons();
     });
     window.addEventListener("popstate", function () {
@@ -802,6 +804,170 @@
     initAssetsPage();
   }
 
+  /* ── Auto-Updater Card (Ajustes) ── */
+  var updatePollTimer = null;
+
+  function renderUpdateState(data) {
+    if (!data || typeof data !== "object") return;
+    var badge = document.getElementById("update-status-badge");
+    var text = document.getElementById("update-status-text");
+    var btnCheck = document.getElementById("btn-check-updates");
+    var btnApply = document.getElementById("btn-apply-update");
+    var linkGithub = document.getElementById("link-update-github");
+    var toggleAuto = document.getElementById("toggle-auto-updates");
+
+    var status = data.status || "idle";
+    var latest = data.latest_version || "";
+    var current = data.current_version || "";
+    var canSelf = !!data.can_self_update;
+
+    if (linkGithub && data.release_url) {
+      linkGithub.setAttribute("href", data.release_url);
+    }
+    if (toggleAuto && typeof data.auto_check === "boolean") {
+      toggleAuto.checked = data.auto_check;
+    }
+
+    var badgeText = "Listo";
+    var msgText = "Comprueba nuevas versiones oficiales en GitHub Releases.";
+    if (status === "checking") {
+      badgeText = "Buscando…";
+      msgText = "Consultando GitHub Releases…";
+    } else if (status === "up_to_date") {
+      badgeText = "Al día";
+      msgText = current ? ("Tienes la última versión disponible (v" + current + ").") : "Tienes la última versión disponible.";
+    } else if (status === "available") {
+      badgeText = "Disponible";
+      if (canSelf) {
+        msgText = "Nueva versión disponible: v" + latest + ". Lista para descargar y verificar (SHA-256).";
+      } else {
+        msgText = "Nueva versión disponible: v" + latest + ". Descárgala desde GitHub Releases.";
+      }
+    } else if (status === "downloading") {
+      badgeText = "Descargando…";
+      msgText = "Descargando y verificando la firma SHA-256 de v" + latest + "…";
+    } else if (status === "restarting") {
+      badgeText = "Reiniciando…";
+      msgText = "Actualización aplicada. Reiniciando Midas…";
+    } else if (status === "error") {
+      badgeText = "Error";
+      msgText = data.error || "No se pudo comprobar las actualizaciones.";
+    }
+
+    if (badge) badge.textContent = badgeText;
+    if (text) text.textContent = msgText;
+    if (btnCheck) {
+      btnCheck.disabled = (status === "checking" || status === "downloading" || status === "restarting");
+    }
+    if (btnApply) {
+      btnApply.hidden = !(status === "available" && canSelf);
+      btnApply.disabled = (status === "downloading" || status === "restarting");
+    }
+
+    if (status === "checking" || status === "downloading") {
+      if (!updatePollTimer) {
+        updatePollTimer = setTimeout(function () {
+          updatePollTimer = null;
+          fetchUpdateStatus(false);
+        }, 1200);
+      }
+    } else if (updatePollTimer) {
+      clearTimeout(updatePollTimer);
+      updatePollTimer = null;
+    }
+  }
+
+  function fetchUpdateStatus(allowAutoCheck) {
+    return apiFetch("/api/actualizaciones/estado")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        renderUpdateState(data);
+        if (allowAutoCheck && data.auto_check === true) {
+          var alreadyChecked = false;
+          try {
+            alreadyChecked = sessionStorage.getItem("midas_auto_checked") === "1";
+          } catch (e) {}
+          if (!alreadyChecked) {
+            try {
+              sessionStorage.setItem("midas_auto_checked", "1");
+            } catch (e) {}
+            apiFetch("/api/actualizaciones/buscar", { method: "POST" })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (nextData) { if (nextData) renderUpdateState(nextData); })
+              .catch(function () {});
+          }
+        }
+      })
+      .catch(function () {});
+  }
+
+  function initUpdatesCard() {
+    var card = document.getElementById("updates-card");
+    if (!card) return;
+
+    var btnCheck = document.getElementById("btn-check-updates");
+    if (btnCheck && btnCheck.dataset.bound !== "1") {
+      btnCheck.dataset.bound = "1";
+      btnCheck.addEventListener("click", function () {
+        btnCheck.disabled = true;
+        apiFetch("/api/actualizaciones/buscar", { method: "POST" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) { if (data) renderUpdateState(data); })
+          .catch(function () {
+            showToast("Error al buscar actualizaciones", { type: "error" });
+            btnCheck.disabled = false;
+          });
+      });
+    }
+
+    var toggleAuto = document.getElementById("toggle-auto-updates");
+    if (toggleAuto && toggleAuto.dataset.bound !== "1") {
+      toggleAuto.dataset.bound = "1";
+      toggleAuto.addEventListener("change", function () {
+        apiFetch("/api/actualizaciones/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auto_check: !!toggleAuto.checked })
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) { if (data) renderUpdateState(data); })
+          .catch(function () {
+            showToast("No se pudo guardar la preferencia", { type: "error" });
+          });
+      });
+    }
+
+    var btnApply = document.getElementById("btn-apply-update");
+    if (btnApply && btnApply.dataset.bound !== "1") {
+      btnApply.dataset.bound = "1";
+      btnApply.addEventListener("click", function () {
+        btnApply.disabled = true;
+        apiFetch("/api/actualizaciones/aplicar", { method: "POST" })
+          .then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (data) {
+              return { ok: r.ok, data: data };
+            });
+          })
+          .then(function (res) {
+            if (!res.ok) {
+              var msg = (res.data && res.data.error) || "No se pudo iniciar la actualización";
+              showToast(msg, { type: "error" });
+              btnApply.disabled = false;
+              return;
+            }
+            if (res.data) renderUpdateState(res.data);
+          })
+          .catch(function () {
+            showToast("Error de red al aplicar la actualización", { type: "error" });
+            btnApply.disabled = false;
+          });
+      });
+    }
+
+    fetchUpdateStatus(true);
+  }
+
   function init() {
     var currentTheme = document.documentElement.getAttribute("data-theme") || "midnight-blue";
     document.querySelectorAll("[data-set-theme]").forEach(function (btn) {
@@ -830,6 +996,7 @@
     initTabs();
     initClicks();
     initAssetsControls();
+    initUpdatesCard();
     initKeyboard();
     initHtmx();
   }

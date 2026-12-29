@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 /// Summary of a completed differential sync round-trip.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SyncReport {
     pub pulled: usize,
@@ -53,6 +54,7 @@ impl SyncClient {
         }
     }
 
+    #[allow(dead_code)]
     pub fn base_url(&self) -> &str {
         &self.base_url
     }
@@ -105,6 +107,7 @@ impl SyncClient {
     }
 
     /// Execute a full pull-then-push differential sync round-trip against `conn`.
+    #[allow(dead_code)]
     pub async fn sync_roundtrip(
         &self,
         conn: &Connection,

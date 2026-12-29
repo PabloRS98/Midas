@@ -241,6 +241,25 @@
   </section>
 </div>
 
+<section class="card mt-3" id="updates-card" aria-label="Actualizaciones">
+  <div class="row-between">
+    <div>
+      <strong>Actualizaciones · <span class="mono">v{{ app_version|default('2.0.0') }}</span></strong>
+      <p class="small muted mt-1" id="update-status-text">Comprueba nuevas versiones oficiales en GitHub Releases.</p>
+    </div>
+    <span class="badge" id="update-status-badge">Listo</span>
+  </div>
+  <label class="module-item mt-2">
+    <div><strong>Comprobar actualizaciones al iniciar</strong><span>Consulta silenciosa en segundo plano al abrir Midas.</span></div>
+    <span class="switch"><input type="checkbox" id="toggle-auto-updates" checked><span class="switch-slider"></span></span>
+  </label>
+  <div class="row mt-2">
+    <button type="button" class="btn btn-sm" id="btn-check-updates">Buscar actualizaciones</button>
+    <button type="button" class="btn btn-primary btn-sm" id="btn-apply-update" hidden>Actualizar ahora</button>
+    <a href="https://github.com/PabloRS98/Midas/releases" target="_blank" rel="noopener noreferrer" hx-boost="false" class="btn btn-sm" id="link-update-github">Ver en GitHub ↗</a>
+  </div>
+</section>
+
 <section class="card support-card mt-3" aria-label="Apoyar Midas">
   <div class="row-between">
     <div>

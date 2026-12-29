@@ -91,12 +91,12 @@ pub fn plan_transfer(req: &TransferRequest) -> Result<TransferPlan> {
         ));
     }
 
-    if let Some(fee) = req.fee_amount {
-        if fee < Decimal::ZERO {
-            return Err(MidasError::Validation(
-                "fee amount cannot be negative".to_string(),
-            ));
-        }
+    if let Some(fee) = req.fee_amount
+        && fee < Decimal::ZERO
+    {
+        return Err(MidasError::Validation(
+            "fee amount cannot be negative".to_string(),
+        ));
     }
 
     let (target_amount, applied_rate, rounding_difference) = if src_ccy == tgt_ccy {
@@ -150,22 +150,22 @@ pub fn plan_transfer(req: &TransferRequest) -> Result<TransferPlan> {
         },
     ];
 
-    if let Some(fee) = req.fee_amount {
-        if fee > Decimal::ZERO {
-            let fee_ccy = req
-                .fee_currency
-                .as_deref()
-                .map(|s| s.trim().to_ascii_uppercase())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(src_ccy);
-            legs.push(TransferLeg {
-                account_id: req.source_account_id,
-                currency: fee_ccy,
-                amount: -fee,
-                date: date_str,
-                role: TransferRole::Fee,
-            });
-        }
+    if let Some(fee) = req.fee_amount
+        && fee > Decimal::ZERO
+    {
+        let fee_ccy = req
+            .fee_currency
+            .as_deref()
+            .map(|s| s.trim().to_ascii_uppercase())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(src_ccy);
+        legs.push(TransferLeg {
+            account_id: req.source_account_id,
+            currency: fee_ccy,
+            amount: -fee,
+            date: date_str,
+            role: TransferRole::Fee,
+        });
     }
 
     Ok(TransferPlan {

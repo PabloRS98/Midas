@@ -127,9 +127,8 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
                 .build()?;
 
             if desktop.check_updates {
-                tauri::async_runtime::spawn(async {
-                    if let Ok(Some(info)) =
-                        updater::check_for_update(updater::CURRENT_VERSION).await
+                std::thread::spawn(|| {
+                    if let Ok(info) = updater::fetch_latest_release(updater::CURRENT_VERSION)
                         && info.has_update
                     {
                         tracing::info!(
@@ -156,6 +155,9 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    updater::wait_for_previous_pid(&args);
+    updater::cleanup_old_executable();
+
     let cfg_path = DesktopConfig::default_config_path();
     let desktop = DesktopConfig::load(Some(&cfg_path));
 
