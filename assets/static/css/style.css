@@ -2281,3 +2281,76 @@ html[data-text-size="large"] {
 html[data-text-size="very-large"] {
   font-size: 125%;
 }
+
+/* ── Buy Me a Coffee (discreet, always-visible, theme-aware) ── */
+.sidebar-bottom {
+  flex-wrap: wrap;
+}
+
+.sidebar-support-btn {
+  flex: 1 0 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.sidebar-support-btn:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.sidebar-support-btn:active {
+  transform: scale(0.98);
+}
+
+.mobile-support-pill {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+@media (max-width: 820px) {
+  .mobile-support-pill {
+    display: inline-flex;
+  }
+}
+
+.drawer-link--accent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.support-card {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+}
+
+.btn-support {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.btn-support:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: var(--accent);
+}

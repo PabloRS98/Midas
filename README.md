@@ -119,3 +119,11 @@ cargo run -p midas-server
 ## License
 
 Released under the [MIT License](LICENSE). Bundled third-party assets (Inter OFL 1.1, Chart.js MIT, HTMX BSD-2, Anime.js MIT, AutoAnimate MIT) are attributed in [`NOTICE`](NOTICE).
+
+---
+
+## Support
+
+Midas is free, local-first, and open-source. If it helps you keep your finances clear, you can support its development:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-pablors-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/pablors)

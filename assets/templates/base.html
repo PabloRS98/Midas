@@ -120,6 +120,10 @@
     </nav>
 
     <div class="sidebar-bottom">
+      <a href="https://buymeacoffee.com/pablors" target="_blank" rel="noopener noreferrer" hx-boost="false" class="sidebar-support-btn" title="Apoyar Midas en Buy Me a Coffee">
+        <span aria-hidden="true">☕</span>
+        <span class="hide-collapsed">Apoyar Midas</span>
+      </a>
       <div id="theme-popover" class="popover" role="menu" aria-label="Elegir tema">
         <div class="popover-title">Tema visual (WCAG AA)</div>
         <button type="button" class="theme-option" data-set-theme="midnight-blue"><span class="theme-swatch swatch-midnight-blue"></span>Midnight Blue</button>
@@ -153,6 +157,9 @@
       </div>
       <div class="topbar-actions">
         {% block topbar_actions %}{% endblock %}
+        <a href="https://buymeacoffee.com/pablors" target="_blank" rel="noopener noreferrer" hx-boost="false" class="mobile-support-pill" aria-label="Apoyar Midas en Buy Me a Coffee">
+          <span aria-hidden="true">☕</span><span>Café</span>
+        </a>
       </div>
     </header>
 
@@ -219,6 +226,9 @@
     {% if m_fir %}<a href="/fire" class="drawer-link">{{ icon("flame", 18) }}<span>FIRE</span></a>{% endif %}
     <a href="/ajustes" class="drawer-link">{{ icon("settings", 18) }}<span>Ajustes</span></a>
     <button type="button" class="drawer-link" data-action="toggle-privacy">{{ icon("eye", 18) }}<span>Privacidad</span></button>
+    <a href="https://buymeacoffee.com/pablors" target="_blank" rel="noopener noreferrer" hx-boost="false" class="drawer-link drawer-link--accent">
+      <span aria-hidden="true">☕</span><span>Apoyar Midas</span>
+    </a>
   </div>
   <div class="popover-title">Tema rápido</div>
   <div class="row">

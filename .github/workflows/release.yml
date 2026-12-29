@@ -87,6 +87,10 @@ jobs:
           args: --features gui ${{ matrix.args }}
           tagName: ${{ github.ref_name }}
           releaseName: "Midas ${{ github.ref_name }}"
-          releaseBody: "See the assets below to download Midas for Windows, Linux, or macOS. Desktop installers are currently unsigned."
+          releaseBody: |
+            See the assets below to download Midas for Windows, Linux, or macOS. Desktop installers are currently unsigned.
+
+            ---
+            ☕ Enjoying Midas? You can support its development on [Buy Me a Coffee](https://buymeacoffee.com/pablors).
           releaseDraft: false
           prerelease: false
