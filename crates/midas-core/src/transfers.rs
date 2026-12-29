@@ -3,7 +3,7 @@
 //! explicit rounding difference tracking, and separate fee legs.
 
 use chrono::NaiveDate;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 
@@ -61,11 +61,7 @@ pub struct TransferPlan {
 }
 
 fn currency_scale(currency: &str) -> u32 {
-    if currency == "JPY" {
-        0
-    } else {
-        2
-    }
+    if currency == "JPY" { 0 } else { 2 }
 }
 
 /// Validate a [`TransferRequest`] and compute its immutable [`TransferPlan`].
@@ -81,7 +77,10 @@ pub fn plan_transfer(req: &TransferRequest) -> Result<TransferPlan> {
         ));
     }
     NaiveDate::parse_from_str(req.date.trim(), "%Y-%m-%d").map_err(|_| {
-        MidasError::Validation(format!("invalid transfer date '{}': expected YYYY-MM-DD", req.date))
+        MidasError::Validation(format!(
+            "invalid transfer date '{}': expected YYYY-MM-DD",
+            req.date
+        ))
     })?;
 
     let src_ccy = req.source_currency.trim().to_ascii_uppercase();
@@ -353,38 +352,50 @@ mod tests {
             fee_currency: None,
             date: "2026-04-01".to_string(),
         };
-        assert!(plan_transfer(&TransferRequest {
-            target_account_id: 1,
-            ..base.clone()
-        })
-        .is_err());
-        assert!(plan_transfer(&TransferRequest {
-            amount: Decimal::ZERO,
-            ..base.clone()
-        })
-        .is_err());
-        assert!(plan_transfer(&TransferRequest {
-            exchange_rate: Some(dec("1.2")),
-            ..base.clone()
-        })
-        .is_err());
-        assert!(plan_transfer(&TransferRequest {
-            fee_amount: Some(dec("-1")),
-            ..base.clone()
-        })
-        .is_err());
-        assert!(plan_transfer(&TransferRequest {
-            target_currency: "USD".to_string(),
-            exchange_rate: None,
-            ..base.clone()
-        })
-        .is_err());
-        assert!(plan_transfer(&TransferRequest {
-            target_currency: "USD".to_string(),
-            exchange_rate: Some(dec("-1.1")),
-            ..base
-        })
-        .is_err());
+        assert!(
+            plan_transfer(&TransferRequest {
+                target_account_id: 1,
+                ..base.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            plan_transfer(&TransferRequest {
+                amount: Decimal::ZERO,
+                ..base.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            plan_transfer(&TransferRequest {
+                exchange_rate: Some(dec("1.2")),
+                ..base.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            plan_transfer(&TransferRequest {
+                fee_amount: Some(dec("-1")),
+                ..base.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            plan_transfer(&TransferRequest {
+                target_currency: "USD".to_string(),
+                exchange_rate: None,
+                ..base.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            plan_transfer(&TransferRequest {
+                target_currency: "USD".to_string(),
+                exchange_rate: Some(dec("-1.1")),
+                ..base
+            })
+            .is_err()
+        );
     }
 
     #[test]

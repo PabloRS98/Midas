@@ -29,6 +29,7 @@ pub async fn analysis_get(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let data = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
@@ -138,7 +139,7 @@ pub async fn analysis_get(
                 id,
                 name,
                 subtype,
-                _currency,
+                currency,
                 exp_currency,
                 region,
                 sector,
@@ -151,7 +152,11 @@ pub async fn analysis_get(
             {
                 let qty = op_qty.get(&id).copied().or(db_qty).unwrap_or(0.0);
                 let cp = cur_price.unwrap_or(0.0);
-                let val = manual_val.unwrap_or(qty * cp);
+                let mut val =
+                    crate::fx::to_eur(manual_val.unwrap_or(qty * cp), &currency, &fx_rates);
+                if subtype == "pasivo_deuda" && val > 0.0 {
+                    val = -val;
+                }
                 net_worth_now += val;
                 if val <= 0.0 || subtype == "pasivo_deuda" {
                     continue;
@@ -505,6 +510,7 @@ pub async fn rebalance_get(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let _fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let (user, targets) = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
@@ -596,17 +602,30 @@ pub async fn fire_get(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let (user, net_worth_now) = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
-        let nw: f64 = conn
-            .query_row(
-                "SELECT COALESCE(SUM(COALESCE(manual_value, COALESCE(quantity, 0) * COALESCE(current_price, 0))), 0)
-                 FROM assets WHERE usuario_id = ?1 AND deleted_at IS NULL",
-                [uid],
-                |r| r.get(0),
-            )
-            .unwrap_or(0.0);
+        let mut nw = 0.0_f64;
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT COALESCE(asset_subtype, 'accion'), currency,
+                    COALESCE(manual_value, COALESCE(quantity, 0) * COALESCE(current_price, 0))
+             FROM assets WHERE usuario_id = ?1 AND deleted_at IS NULL",
+        ) && let Ok(rows) = stmt.query_map([uid], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        }) {
+            for (subtype, currency, raw_val) in rows.flatten() {
+                let mut val = crate::fx::to_eur(raw_val, &currency, &fx_rates);
+                if subtype == "pasivo_deuda" && val > 0.0 {
+                    val = -val;
+                }
+                nw += val;
+            }
+        }
         (user, nw)
     };
 
@@ -619,10 +638,7 @@ pub async fn fire_get(
         .filter(|v| v.is_finite() && *v >= 0.0)
         .unwrap_or(1_000.0);
     let annual_return_pct = q.rentabilidad.filter(|v| v.is_finite()).unwrap_or(7.0);
-    let swr_pct = q
-        .swr
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(4.0);
+    let swr_pct = q.swr.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(4.0);
     let inflation_pct = q
         .inflacion
         .filter(|v| v.is_finite() && *v >= 0.0)

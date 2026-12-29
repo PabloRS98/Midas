@@ -390,8 +390,11 @@ pub fn simulate_fire(params: &FireParams) -> FireSimulationResult {
     };
 
     let nominal_net_annual = (params.annual_return_pct - params.fee_pct) / 100.0;
-    let real_net_annual =
-        real_net_annual_rate(params.annual_return_pct, params.inflation_pct, params.fee_pct);
+    let real_net_annual = real_net_annual_rate(
+        params.annual_return_pct,
+        params.inflation_pct,
+        params.fee_pct,
+    );
     let real_net_return_pct = real_net_annual * 100.0;
 
     let labels: Vec<String> = (0..=horizon_years)

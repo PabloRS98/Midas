@@ -73,6 +73,8 @@ async fn main() -> ExitCode {
         }
     };
 
+    let _ = midas_server::fx::ensure_fx_rates(&state).await;
+
     spawn_scheduler(state.clone());
     spawn_telegram_bot(state.clone());
 

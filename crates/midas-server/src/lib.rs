@@ -1,6 +1,7 @@
 //! `midas-server`: Axum HTTP server, routes, security middleware, MiniJinja SSR,
 //! embedded assets, background scheduler, and Telegram bot for Midas v2.0.
 
+pub mod fx;
 pub mod i18n;
 pub mod routes;
 pub mod scheduler;

@@ -80,16 +80,17 @@ pub async fn assets_list(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let (user, assets, groups, deleted_assets, watchlist, alerts, total_net_worth) = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
-        let assets = query_assets(&conn, uid, false);
+        let assets = query_assets(&conn, uid, false, &fx_rates);
         let groups = group_assets(&assets);
         let total_net_worth: f64 = assets
             .iter()
             .filter_map(|a| a.get("value").and_then(|v| v.as_f64()))
             .sum();
-        let deleted = query_assets(&conn, uid, true);
+        let deleted = query_assets(&conn, uid, true, &fx_rates);
         let watchlist = query_watchlist(&conn, uid);
         let alerts = query_alerts(&conn, uid);
         (
@@ -255,6 +256,7 @@ pub async fn asset_detail(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let (user, asset) = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
@@ -264,17 +266,35 @@ pub async fn asset_detail(
                  FROM assets WHERE id = ?1 AND usuario_id = ?2",
                 params![id, uid],
                 |r| {
+                    let asset_id = r.get::<_, i64>(0)?;
+                    let name = r.get::<_, String>(1)?;
+                    let asset_type = r.get::<_, String>(2)?;
+                    let asset_subtype = r.get::<_, String>(3)?;
+                    let currency = r.get::<_, String>(4)?;
+                    let ticker = r.get::<_, Option<String>>(5)?;
+                    let isin = r.get::<_, Option<String>>(6)?;
+                    let quantity = r.get::<_, Option<f64>>(7)?;
+                    let current_price = r.get::<_, Option<f64>>(8)?;
+                    let manual_value = r.get::<_, Option<f64>>(9)?;
+                    let raw_val =
+                        manual_value.unwrap_or(quantity.unwrap_or(0.0) * current_price.unwrap_or(0.0));
+                    let mut val_eur = crate::fx::to_eur(raw_val, &currency, &fx_rates);
+                    if asset_subtype == "pasivo_deuda" && val_eur > 0.0 {
+                        val_eur = -val_eur;
+                    }
                     Ok(json!({
-                        "id": r.get::<_, i64>(0)?,
-                        "name": r.get::<_, String>(1)?,
-                        "asset_type": r.get::<_, String>(2)?,
-                        "asset_subtype": r.get::<_, String>(3)?,
-                        "currency": r.get::<_, String>(4)?,
-                        "ticker": r.get::<_, Option<String>>(5)?,
-                        "isin": r.get::<_, Option<String>>(6)?,
-                        "quantity": r.get::<_, Option<f64>>(7)?,
-                        "current_price": r.get::<_, Option<f64>>(8)?,
-                        "manual_value": r.get::<_, Option<f64>>(9)?,
+                        "id": asset_id,
+                        "name": name,
+                        "asset_type": asset_type,
+                        "asset_subtype": asset_subtype,
+                        "currency": currency,
+                        "ticker": ticker,
+                        "isin": isin,
+                        "quantity": quantity,
+                        "current_price": current_price,
+                        "manual_value": manual_value,
+                        "value": (val_eur * 100.0).round() / 100.0,
+                        "value_fmt": format_eur(val_eur),
                     }))
                 },
             )
@@ -519,7 +539,12 @@ fn group_assets(assets: &[serde_json::Value]) -> Vec<serde_json::Value> {
     out
 }
 
-fn query_assets(conn: &rusqlite::Connection, uid: i64, deleted: bool) -> Vec<serde_json::Value> {
+fn query_assets(
+    conn: &rusqlite::Connection,
+    uid: i64,
+    deleted: bool,
+    fx_rates: &BTreeMap<String, f64>,
+) -> Vec<serde_json::Value> {
     let cond = if deleted {
         "deleted_at IS NOT NULL"
     } else {
@@ -612,7 +637,10 @@ fn query_assets(conn: &rusqlite::Connection, uid: i64, deleted: bool) -> Vec<ser
             let qty = qty_opt.unwrap_or(0.0);
             let cp = cur_price.unwrap_or(0.0);
             let pc = prev_close.unwrap_or(0.0);
-            let value = manual_val.unwrap_or(qty * cp);
+            let mut value = crate::fx::to_eur(manual_val.unwrap_or(qty * cp), &currency, fx_rates);
+            if asset_subtype == "pasivo_deuda" && value > 0.0 {
+                value = -value;
+            }
             let day_change_pct = if pc > 0.0 && cp > 0.0 {
                 ((cp - pc) / pc) * 100.0
             } else {
@@ -628,8 +656,9 @@ fn query_assets(conn: &rusqlite::Connection, uid: i64, deleted: bool) -> Vec<ser
                     }
                 })
                 .unwrap_or(0.0);
+            let cost_eur = crate::fx::to_eur(avg_cost * qty, &currency, fx_rates);
             let pnl_abs = if avg_cost > 0.0 && qty > 0.0 && manual_val.is_none() {
-                value - avg_cost * qty
+                value - cost_eur
             } else {
                 0.0
             };

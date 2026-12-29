@@ -69,6 +69,7 @@ pub async fn dashboard_get(
         Err(r) => return r,
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
+    let fx_rates = crate::fx::ensure_fx_rates(&state).await;
     let data = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
@@ -144,13 +145,17 @@ pub async fn dashboard_get(
                 r.get::<_, String>(8)?,
             ))
         }) {
-            for (id, name, ticker, subtype, db_qty, cur_price, prev_close, manual_val, _currency) in
+            for (id, name, ticker, subtype, db_qty, cur_price, prev_close, manual_val, currency) in
                 rows.flatten()
             {
                 asset_count += 1;
                 let qty = op_qty.get(&id).copied().or(db_qty).unwrap_or(0.0);
                 let cp = cur_price.unwrap_or(0.0);
-                let val = manual_val.unwrap_or(qty * cp);
+                let mut val =
+                    crate::fx::to_eur(manual_val.unwrap_or(qty * cp), &currency, &fx_rates);
+                if subtype == "pasivo_deuda" && val > 0.0 {
+                    val = -val;
+                }
                 net_worth_now += val;
 
                 if subtype == "pasivo_deuda" || val < 0.0 {
@@ -159,7 +164,11 @@ pub async fn dashboard_get(
                     cash_now += val;
                 } else if is_invested_subtype(&subtype) {
                     invested_now += val;
-                    let cost = op_cost.get(&id).copied().unwrap_or(val);
+                    let cost = op_cost
+                        .get(&id)
+                        .copied()
+                        .map(|c| crate::fx::to_eur(c, &currency, &fx_rates))
+                        .unwrap_or(val);
                     invested_cost += cost;
 
                     let pc = prev_close.unwrap_or(cp);
@@ -169,8 +178,8 @@ pub async fn dashboard_get(
                         0.0
                     };
                     if pc > 0.0 && cp > 0.0 && qty > 0.0 {
-                        day_change += qty * (cp - pc);
-                        day_base += qty * pc;
+                        day_change += crate::fx::to_eur(qty * (cp - pc), &currency, &fx_rates);
+                        day_base += crate::fx::to_eur(qty * pc, &currency, &fx_rates);
                     }
                     if val > 0.0 {
                         heatmap_points.push(json!({
@@ -614,10 +623,7 @@ pub async fn dashboard_get(
         .iter()
         .map(|p| {
             let id = p.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
-            let name = p
-                .get("nombre")
-                .and_then(|v| v.as_str())
-                .unwrap_or("—");
+            let name = p.get("nombre").and_then(|v| v.as_str()).unwrap_or("—");
             let label = p
                 .get("ticker")
                 .or_else(|| p.get("nombre"))

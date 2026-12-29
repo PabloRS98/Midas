@@ -206,15 +206,16 @@ pub async fn transactions_list(
 
         let cats = query_categories(&conn, uid);
         let mut accounts = Vec::new();
-        if let Ok(mut stmt) = conn.prepare(
-            "SELECT id, name, kind FROM accounts WHERE usuario_id = ?1 ORDER BY name ASC",
-        ) && let Ok(rows) = stmt.query_map([uid], |r| {
-            Ok(json!({
-                "id": r.get::<_, i64>(0)?,
-                "name": r.get::<_, String>(1)?,
-                "kind": r.get::<_, String>(2)?,
-            }))
-        }) {
+        if let Ok(mut stmt) = conn
+            .prepare("SELECT id, name, kind FROM accounts WHERE usuario_id = ?1 ORDER BY name ASC")
+            && let Ok(rows) = stmt.query_map([uid], |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "kind": r.get::<_, String>(2)?,
+                }))
+            })
+        {
             for row in rows.flatten() {
                 accounts.push(row);
             }
@@ -321,8 +322,8 @@ pub async fn transfer_create_post(
             .unwrap_or("");
         let form_ok = !form.csrf_token.is_empty()
             && bool::from(form.csrf_token.as_bytes().ct_eq(expected.as_bytes()));
-        let hdr_ok = !header_tok.is_empty()
-            && bool::from(header_tok.as_bytes().ct_eq(expected.as_bytes()));
+        let hdr_ok =
+            !header_tok.is_empty() && bool::from(header_tok.as_bytes().ct_eq(expected.as_bytes()));
         if !form_ok && !hdr_ok {
             return (StatusCode::FORBIDDEN, "Invalid CSRF token").into_response();
         }
