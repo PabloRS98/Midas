@@ -257,49 +257,223 @@ pub async fn asset_detail(
     };
     let csrf = ensure_csrf_for_render(csrf_ext.as_ref().map(|e| &e.0), &headers);
     let fx_rates = crate::fx::ensure_fx_rates(&state).await;
-    let (user, asset) = {
+    let (user, asset, operations, history_chart) = {
         let conn = state.conn.lock().expect("db mutex poisoned");
         let user = load_user_context(&conn, uid);
-        let asset = conn
+        let raw_asset = conn
             .query_row(
-                "SELECT id, name, asset_type, COALESCE(asset_subtype, 'accion'), currency, ticker, isin, quantity, current_price, manual_value
+                "SELECT id, name, asset_type, COALESCE(asset_subtype, 'accion'), currency, ticker, isin, quantity, current_price, manual_value, avg_cost_override
                  FROM assets WHERE id = ?1 AND usuario_id = ?2",
                 params![id, uid],
                 |r| {
-                    let asset_id = r.get::<_, i64>(0)?;
-                    let name = r.get::<_, String>(1)?;
-                    let asset_type = r.get::<_, String>(2)?;
-                    let asset_subtype = r.get::<_, String>(3)?;
-                    let currency = r.get::<_, String>(4)?;
-                    let ticker = r.get::<_, Option<String>>(5)?;
-                    let isin = r.get::<_, Option<String>>(6)?;
-                    let quantity = r.get::<_, Option<f64>>(7)?;
-                    let current_price = r.get::<_, Option<f64>>(8)?;
-                    let manual_value = r.get::<_, Option<f64>>(9)?;
-                    let raw_val =
-                        manual_value.unwrap_or(quantity.unwrap_or(0.0) * current_price.unwrap_or(0.0));
-                    let mut val_eur = crate::fx::to_eur(raw_val, &currency, &fx_rates);
-                    if asset_subtype == "pasivo_deuda" && val_eur > 0.0 {
-                        val_eur = -val_eur;
-                    }
-                    Ok(json!({
-                        "id": asset_id,
-                        "name": name,
-                        "asset_type": asset_type,
-                        "asset_subtype": asset_subtype,
-                        "currency": currency,
-                        "ticker": ticker,
-                        "isin": isin,
-                        "quantity": quantity,
-                        "current_price": current_price,
-                        "manual_value": manual_value,
-                        "value": (val_eur * 100.0).round() / 100.0,
-                        "value_fmt": format_eur(val_eur),
-                    }))
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, String>(4)?,
+                        r.get::<_, Option<String>>(5)?,
+                        r.get::<_, Option<String>>(6)?,
+                        r.get::<_, Option<f64>>(7)?,
+                        r.get::<_, Option<f64>>(8)?,
+                        r.get::<_, Option<f64>>(9)?,
+                        r.get::<_, Option<f64>>(10)?,
+                    ))
                 },
             )
             .ok();
-        (user, asset)
+
+        let mut ops_out = Vec::new();
+        let mut op_qty = 0.0_f64;
+        let mut op_cost = 0.0_f64;
+        let mut has_ops = false;
+        let mut op_price_points: Vec<(String, f64)> = Vec::new();
+        let mut currency_for_fmt = "EUR".to_string();
+        if let Some((_, _, _, _, ref ccy, _, _, _, _, _, _)) = raw_asset {
+            currency_for_fmt = ccy.to_ascii_uppercase();
+        }
+        let fmt_native = |amount: f64, ccy: &str| -> String {
+            if ccy.eq_ignore_ascii_case("EUR") {
+                format_eur(amount)
+            } else {
+                format!(
+                    "{} {}",
+                    format_es_number(amount, 2),
+                    ccy.to_ascii_uppercase()
+                )
+            }
+        };
+
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT o.id, o.date, LOWER(o.type), o.quantity, o.unit_price, COALESCE(o.fee, 0)
+             FROM operations o
+             JOIN assets a ON a.id = o.asset_id
+             WHERE o.asset_id = ?1 AND a.usuario_id = ?2
+               AND o.status NOT IN ('pendiente', 'pending', 'rejected')
+             ORDER BY o.date ASC, o.id ASC",
+        ) && let Ok(rows) = stmt.query_map(params![id, uid], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, f64>(3)?,
+                r.get::<_, f64>(4)?,
+                r.get::<_, f64>(5)?,
+            ))
+        }) {
+            for (op_id, date, otype, qty, price, fee) in rows.flatten() {
+                has_ops = true;
+                match otype.as_str() {
+                    "compra" | "buy" => {
+                        op_qty += qty;
+                        op_cost += qty * price + fee;
+                    }
+                    "venta" | "sell" => {
+                        let avg = if op_qty > 0.0 { op_cost / op_qty } else { 0.0 };
+                        op_qty = (op_qty - qty).max(0.0);
+                        op_cost = (op_cost - avg * qty).max(0.0);
+                    }
+                    _ => {}
+                }
+                if price > 0.0 {
+                    op_price_points.push((date.clone(), price));
+                }
+                let type_label = match otype.as_str() {
+                    "compra" | "buy" => "Compra",
+                    "venta" | "sell" => "Venta",
+                    "dividendo" | "dividend" => "Dividendo",
+                    other => other,
+                };
+                let total = qty * price + fee;
+                ops_out.push(json!({
+                    "id": op_id,
+                    "op_date": date,
+                    "op_type": type_label,
+                    "quantity": format_qty(qty),
+                    "price": price,
+                    "price_fmt": fmt_native(price, &currency_for_fmt),
+                    "fee": fee,
+                    "fee_fmt": fmt_native(fee, &currency_for_fmt),
+                    "total_fmt": fmt_native(total, &currency_for_fmt),
+                }));
+            }
+        }
+        ops_out.reverse();
+
+        let mut hist_labels: Vec<String> = Vec::new();
+        let mut hist_values: Vec<f64> = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT date, price FROM price_history WHERE asset_id = ?1 ORDER BY date ASC LIMIT 365",
+        ) && let Ok(rows) =
+            stmt.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))
+        {
+            for (d, p) in rows.flatten() {
+                hist_labels.push(d);
+                hist_values.push((p * 10000.0).round() / 10000.0);
+            }
+        }
+        if hist_labels.len() < 2 && !op_price_points.is_empty() {
+            hist_labels.clear();
+            hist_values.clear();
+            for (d, p) in op_price_points {
+                hist_labels.push(d);
+                hist_values.push((p * 10000.0).round() / 10000.0);
+            }
+            if let Some((_, _, _, _, _, _, _, _, Some(cp), _, _)) = raw_asset
+                && cp > 0.0
+            {
+                hist_labels.push("Actual".to_string());
+                hist_values.push((cp * 10000.0).round() / 10000.0);
+            }
+        }
+        let history_chart = json!({
+            "type": "line",
+            "data": {
+                "labels": hist_labels,
+                "datasets": [{
+                    "label": format!("Precio ({currency_for_fmt})"),
+                    "data": hist_values,
+                    "fill": true,
+                    "tension": 0.28,
+                    "pointRadius": 1.5,
+                }],
+            },
+        });
+
+        let asset = raw_asset.map(
+            |(
+                asset_id,
+                name,
+                asset_type,
+                asset_subtype,
+                currency,
+                ticker,
+                isin,
+                db_qty,
+                current_price,
+                manual_value,
+                avg_override,
+            )| {
+                let qty_opt = if has_ops { Some(op_qty) } else { db_qty };
+                let qty = qty_opt.unwrap_or(0.0);
+                let cp = current_price.unwrap_or(0.0);
+                let raw_val = manual_value.unwrap_or(qty * cp);
+                let mut val_eur = crate::fx::to_eur(raw_val, &currency, &fx_rates);
+                if asset_subtype == "pasivo_deuda" && val_eur > 0.0 {
+                    val_eur = -val_eur;
+                }
+                let avg_cost = avg_override
+                    .or_else(|| {
+                        if qty > 0.0 && op_cost > 0.0 {
+                            Some(op_cost / qty)
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(0.0);
+                let cost_eur = crate::fx::to_eur(avg_cost * qty, &currency, &fx_rates);
+                let pnl_abs = if avg_cost > 0.0 && qty > 0.0 && manual_value.is_none() {
+                    val_eur - cost_eur
+                } else {
+                    0.0
+                };
+                let pnl_pct = if avg_cost > 0.0 && cp > 0.0 && manual_value.is_none() {
+                    ((cp - avg_cost) / avg_cost) * 100.0
+                } else {
+                    0.0
+                };
+                let price_fmt = match current_price {
+                    Some(p) if p > 0.0 => fmt_native(p, &currency),
+                    _ => "—".to_string(),
+                };
+                let avg_cost_fmt = if avg_cost > 0.0 {
+                    fmt_native(avg_cost, &currency)
+                } else {
+                    "—".to_string()
+                };
+                json!({
+                    "id": asset_id,
+                    "name": name,
+                    "asset_type": asset_type,
+                    "asset_subtype": asset_subtype,
+                    "currency": currency,
+                    "ticker": ticker,
+                    "isin": isin,
+                    "quantity": qty_opt,
+                    "quantity_fmt": qty_opt.map(format_qty).unwrap_or_else(|| "0".to_string()),
+                    "current_price": current_price,
+                    "price_fmt": price_fmt,
+                    "avg_cost_fmt": avg_cost_fmt,
+                    "manual_value": manual_value,
+                    "value": (val_eur * 100.0).round() / 100.0,
+                    "value_fmt": format_eur(val_eur),
+                    "pnl_fmt": format_eur(pnl_abs),
+                    "pnl_positive": pnl_abs >= 0.0,
+                    "pnl_pct_fmt": format!("{}{}%", if pnl_pct >= 0.0 { "+" } else { "" }, format_es_number(pnl_pct, 2)),
+                })
+            },
+        );
+        (user, asset, ops_out, history_chart)
     };
     render_page(
         &state,
@@ -307,7 +481,11 @@ pub async fn asset_detail(
         &format!("/activos/{id}"),
         user.as_ref(),
         &csrf,
-        context! { asset => asset },
+        context! {
+            asset => asset,
+            operations => operations,
+            history_chart => history_chart,
+        },
     )
 }
 

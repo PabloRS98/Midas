@@ -3,7 +3,7 @@
 {% block page_title %}{{ asset.name|default('Detalle de activo') }}{% endblock %}
 
 {% block topbar_actions %}
-  <a href="/activos" class="btn btn-sm">← Activos</a>
+  <a href="/activos" hx-get="/activos" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms" hx-push-url="true" class="btn btn-sm">← Activos</a>
   <button type="button" class="btn btn-primary btn-sm" data-action="open-modal-url" data-url="/operaciones/nueva?asset_id={{ asset.id }}" data-modal-title="Nueva operación">+ Operación</button>
 {% endblock %}
 
@@ -12,7 +12,7 @@
   <div class="kpi-card">
     <span class="kpi-label">Valor actual</span>
     <span class="big-number" data-money>{{ asset.value_fmt|default('0,00 €') }}</span>
-    <span class="kpi-delta muted small mono">{{ asset.ticker|default('') }}{% if asset.isin %} · {{ asset.isin }}{% endif %}</span>
+    <span class="kpi-delta muted small mono">{{ asset.ticker|default('') }}{% if asset.isin %} · {{ asset.isin }}{% endif %}{% if asset.price_fmt and asset.price_fmt != '—' %} · Precio: <span data-money>{{ asset.price_fmt }}</span>{% endif %}</span>
   </div>
   <div class="kpi-card">
     <span class="kpi-label">Unidades</span>
