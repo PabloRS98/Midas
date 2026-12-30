@@ -7,11 +7,16 @@
 {% endblock %}
 
 {% block content %}
+<nav class="sub-tabs" aria-label="Tipo de importación" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/operaciones/importar" class="sub-tab is-active">Inversiones / Brokers (Trade Republic, DEGIRO…)</a>
+  <a href="/transacciones/importar" class="sub-tab">Cuentas bancarias / Gastos (BBVA, Revolut…)</a>
+</nav>
+
 <section class="card">
   <div class="card-header">
     <div>
-      <h2 class="card-title">Sube el extracto de tu broker</h2>
-      <p class="card-sub">Compatible con DEGIRO, Interactive Brokers (IBKR), Trade Republic, MyInvestor, Indexa y CSV genérico.</p>
+      <h2 class="card-title">Sube el extracto de tu broker (compras y ventas)</h2>
+      <p class="card-sub">Usa esta pestaña para acciones, ETFs, fondos o cripto (DEGIRO, IBKR, Trade Republic, MyInvestor, Indexa). Para ingresos y gastos del día a día usa <strong>Cuentas bancarias / Gastos</strong>.</p>
     </div>
   </div>
   <form method="post" action="/operaciones/importar" enctype="multipart/form-data" class="stack">
@@ -20,12 +25,21 @@
       <div class="field">
         <label for="broker-fmt">Formato / broker</label>
         <select id="broker-fmt" name="broker">
-          <option value="auto">Detectar automáticamente</option>
-          <option value="degiro">DEGIRO (CSV)</option>
-          <option value="ibkr">Interactive Brokers (CSV)</option>
-          <option value="trade_republic">Trade Republic (CSV)</option>
-          <option value="myinvestor">MyInvestor (CSV)</option>
-          <option value="generic">CSV genérico</option>
+          <option value="auto"{% if selected_broker == 'auto' or not selected_broker %} selected{% endif %}>Detectar automáticamente</option>
+          <option value="degiro"{% if selected_broker == 'degiro' %} selected{% endif %}>DEGIRO (CSV)</option>
+          <option value="ibkr"{% if selected_broker == 'ibkr' %} selected{% endif %}>Interactive Brokers (CSV)</option>
+          <option value="trade_republic"{% if selected_broker == 'trade_republic' %} selected{% endif %}>Trade Republic (CSV)</option>
+          <option value="myinvestor"{% if selected_broker == 'myinvestor' %} selected{% endif %}>MyInvestor (CSV)</option>
+          <option value="generic"{% if selected_broker == 'generic' %} selected{% endif %}>CSV genérico</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="broker-account">Cuenta destino</label>
+        <select id="broker-account" name="account_id">
+          <option value="">Sin cuenta</option>
+          {% for acc in accounts %}
+          <option value="{{ acc.id }}"{% if selected_account_id and selected_account_id == acc.id %} selected{% endif %}>{{ acc.name }}</option>
+          {% endfor %}
         </select>
       </div>
       <div class="field">
@@ -34,29 +48,89 @@
       </div>
     </div>
     <div class="row">
-      <button type="submit" class="btn btn-primary">Previsualizar e importar</button>
+      <button type="submit" class="btn btn-primary">Previsualizar importación</button>
     </div>
   </form>
 </section>
 
+{% if skipped_summary or parse_errors %}
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Resumen de lectura</h2>
+  </div>
+  {% if skipped_summary %}
+  <div class="stack">
+    <p class="card-sub">Filas omitidas:</p>
+    <ul>
+      {% for s in skipped_summary %}
+      <li><strong>{{ s.count }}</strong> — {{ s.reason }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if parse_errors %}
+  <div class="stack">
+    <p class="card-sub">Errores de formato:</p>
+    <ul>
+      {% for err in parse_errors %}
+      <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if preview_rows %}
 <section class="card">
   <div class="card-header">
-    <h2 class="card-title">Vista previa ({{ preview_rows|length }} filas)</h2>
+    <div>
+      <h2 class="card-title">Vista previa ({{ preview_rows|length }} filas)</h2>
+      <p class="card-sub">
+        {{ new_count }} nuevas · {{ dup_count }} duplicadas{% if detected_broker %} · Formato: {{ detected_broker }}{% endif %}
+      </p>
+    </div>
+    {% if new_count > 0 and payload_b64 %}
+    <form method="post" action="/operaciones/importar/confirmar" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+      <input type="hidden" name="account_id" value="{{ selected_account_id|default('') }}">
+      <input type="hidden" name="payload_b64" value="{{ payload_b64 }}">
+      <button type="submit" class="btn btn-primary">Confirmar importación ({{ new_count }} nuevas)</button>
+    </form>
+    {% endif %}
   </div>
   <div class="table-wrap">
     <table class="data-table apilable">
       <thead>
-        <tr><th>Fecha</th><th>Activo</th><th>Tipo</th><th class="num">Unidades</th><th class="num">Precio</th></tr>
+        <tr>
+          <th>Fecha</th>
+          <th>Activo</th>
+          <th>Tipo</th>
+          <th class="num">Cantidad</th>
+          <th class="num">Precio</th>
+          <th class="num">Comisión</th>
+          <th>Divisa</th>
+          <th>Estado</th>
+        </tr>
       </thead>
       <tbody>
         {% for r in preview_rows %}
         <tr>
           <td data-label="Fecha">{{ r.date }}</td>
-          <td data-label="Activo">{{ r.asset }}</td>
+          <td data-label="Activo">
+            <div>{{ r.asset }}</div>
+            {% if r.ident and r.ident != r.asset %}
+            <small class="muted">{{ r.ident }}</small>
+            {% endif %}
+          </td>
           <td data-label="Tipo">{{ r.type }}</td>
-          <td data-label="Unidades" class="num">{{ r.quantity }}</td>
+          <td data-label="Cantidad" class="num">{{ r.quantity }}</td>
           <td data-label="Precio" class="num" data-money>{{ r.price }}</td>
+          <td data-label="Comisión" class="num" data-money>{{ r.fee }}</td>
+          <td data-label="Divisa">{{ r.currency }}</td>
+          <td data-label="Estado">
+            <span class="badge {% if r.is_dup %}badge-muted{% else %}badge-ok{% endif %}">{{ r.status }}</span>
+          </td>
         </tr>
         {% endfor %}
       </tbody>

@@ -116,6 +116,10 @@ pub fn build_router(state: AppState) -> Router {
             "/operaciones/importar",
             get(operations::operations_import_get).post(operations::operations_import_post),
         )
+        .route(
+            "/operaciones/importar/confirmar",
+            post(operations::operations_import_confirm_post),
+        )
         // Transactions, Categories, Rules, Undo
         .route(
             "/transacciones",

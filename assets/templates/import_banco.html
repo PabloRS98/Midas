@@ -7,11 +7,16 @@
 {% endblock %}
 
 {% block content %}
+<nav class="sub-tabs" aria-label="Tipo de importación" hx-boost="true" hx-target="#midas-workspace" hx-select="#midas-workspace" hx-swap="outerHTML swap:70ms settle:180ms">
+  <a href="/operaciones/importar" class="sub-tab">Inversiones / Brokers (Trade Republic, DEGIRO…)</a>
+  <a href="/transacciones/importar" class="sub-tab is-active">Cuentas bancarias / Gastos (BBVA, Revolut…)</a>
+</nav>
+
 <section class="card">
   <div class="card-header">
     <div>
-      <h2 class="card-title">Sube tu extracto CSV, OFX o PDF (Revolut)</h2>
-      <p class="card-sub">Las reglas automáticas categorizan cada movimiento y evitan duplicados.</p>
+      <h2 class="card-title">Sube un extracto bancario (ingresos y gastos)</h2>
+      <p class="card-sub">Usa esta pestaña para movimientos del día a día (nómina, compras, recibos). Para compras/ventas de acciones, ETFs o cripto usa <strong>Inversiones / Brokers</strong>.</p>
     </div>
   </div>
   <form method="post" action="/transacciones/importar" enctype="multipart/form-data" class="stack">

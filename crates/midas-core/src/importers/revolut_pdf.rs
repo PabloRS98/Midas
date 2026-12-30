@@ -61,6 +61,9 @@ pub fn parse_revolut_statement_text(text: &str) -> Vec<ImportedBrokerOp> {
         out.push(ImportedBrokerOp {
             broker: BrokerFormat::RevolutPdf,
             date,
+            name: symbol.clone(),
+            isin: None,
+            ticker: Some(symbol.clone()),
             symbol,
             op_type,
             quantity,

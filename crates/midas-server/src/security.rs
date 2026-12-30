@@ -325,9 +325,74 @@ pub async fn csrf_middleware(
             rebuilt.extensions_mut().insert(CsrfToken(expected));
             return next.run(rebuilt).await;
         }
+    } else if ct.starts_with("multipart/form-data") {
+        let boundary = req
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(extract_multipart_boundary);
+        if let Some(boundary) = boundary {
+            let (parts, body) = req.into_parts();
+            let bytes = match axum::body::to_bytes(body, 16 * 1024 * 1024).await {
+                Ok(b) => b,
+                Err(_) => return (StatusCode::BAD_REQUEST, "Body too large").into_response(),
+            };
+            if let Some(t) = extract_multipart_csrf(&bytes, &boundary)
+                && bool::from(t.as_bytes().ct_eq(expected.as_bytes()))
+            {
+                let mut rebuilt = Request::from_parts(parts, Body::from(bytes));
+                rebuilt.extensions_mut().insert(CsrfToken(expected));
+                return next.run(rebuilt).await;
+            }
+        }
     }
 
     (StatusCode::FORBIDDEN, "Invalid CSRF token").into_response()
+}
+
+fn extract_multipart_boundary(content_type: &str) -> Option<String> {
+    for part in content_type.split(';') {
+        let trimmed = part.trim();
+        if let Some(val) = trimmed
+            .strip_prefix("boundary=")
+            .or_else(|| trimmed.strip_prefix("BOUNDARY="))
+        {
+            let b = val.trim().trim_matches('"');
+            if !b.is_empty() {
+                return Some(b.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn extract_multipart_csrf(body: &[u8], boundary: &str) -> Option<String> {
+    let delim = format!("--{boundary}");
+    let body_str = String::from_utf8_lossy(body);
+    for section in body_str.split(&delim) {
+        if section.is_empty() || section == "--" || section == "--\r\n" || section == "--\n" {
+            continue;
+        }
+        let (head, rest) = if let Some(pair) = section.split_once("\r\n\r\n") {
+            pair
+        } else if let Some(pair) = section.split_once("\n\n") {
+            pair
+        } else {
+            continue;
+        };
+        let head_lc = head.to_ascii_lowercase();
+        let is_csrf = head_lc.contains("name=\"csrf_token\"")
+            || head_lc.contains("name=\"_csrf\"")
+            || head_lc.contains("name=csrf_token")
+            || head_lc.contains("name=_csrf");
+        if is_csrf {
+            let val = rest.trim_end_matches(&['\r', '\n'][..]).trim();
+            if !val.is_empty() {
+                return Some(val.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn is_mutating(method: &Method) -> bool {
