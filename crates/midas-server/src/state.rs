@@ -5,12 +5,10 @@ use std::time::{Duration, Instant};
 
 use midas_core::auth::LoginRateLimiter;
 use midas_core::config::AppConfig;
-use midas_core::updater::{CURRENT_VERSION, RELEASES_URL, is_dev_executable_path};
 use rand::RngCore;
 use rand::rngs::OsRng;
 use rusqlite::Connection;
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
 
 /// Cached FX rates from a base currency to target currencies.
 #[derive(Debug, Clone)]
@@ -24,40 +22,6 @@ pub struct FxCacheEntry {
 pub struct EvolutionCacheEntry {
     pub fetched_at: Instant,
     pub json: String,
-}
-
-/// Runtime state of the GitHub Releases auto-updater.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UpdateRuntimeState {
-    pub status: String,
-    pub current_version: String,
-    pub latest_version: Option<String>,
-    pub release_url: String,
-    pub asset_name: Option<String>,
-    pub download_url: Option<String>,
-    pub sums_url: Option<String>,
-    pub error: Option<String>,
-    pub can_self_update: bool,
-}
-
-impl Default for UpdateRuntimeState {
-    fn default() -> Self {
-        let can_self_update = cfg!(windows)
-            && std::env::current_exe()
-                .map(|p| !is_dev_executable_path(&p))
-                .unwrap_or(false);
-        Self {
-            status: "idle".to_string(),
-            current_version: CURRENT_VERSION.to_string(),
-            latest_version: None,
-            release_url: RELEASES_URL.to_string(),
-            asset_name: None,
-            download_url: None,
-            sums_url: None,
-            error: None,
-            can_self_update,
-        }
-    }
 }
 
 /// All 7 supported visual themes for Midas v2.0.
@@ -86,7 +50,6 @@ pub struct AppState {
     pub trusted_origins: Arc<Vec<String>>,
     pub fx_cache: Arc<Mutex<Option<FxCacheEntry>>>,
     pub evolution_cache: Arc<Mutex<HashMap<String, EvolutionCacheEntry>>>,
-    pub update_state: Arc<Mutex<UpdateRuntimeState>>,
     pub http_client: reqwest::Client,
     pub demo_mode: bool,
 }
@@ -116,7 +79,6 @@ impl AppState {
             trusted_origins: Arc::new(trusted_origins),
             fx_cache: Arc::new(Mutex::new(None)),
             evolution_cache: Arc::new(Mutex::new(HashMap::new())),
-            update_state: Arc::new(Mutex::new(UpdateRuntimeState::default())),
             http_client,
             demo_mode,
         })

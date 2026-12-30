@@ -13,10 +13,12 @@ gui = [
     "dep:tauri-plugin-notification",
     "dep:tauri-plugin-autostart",
     "dep:tauri-plugin-dialog",
+    "dep:tauri-plugin-updater",
 ]
 
 [dependencies]
 axum = "0.8"
+chrono = "0.4"
 midas-core = { path = "../midas-core" }
 midas-server = { path = "../midas-server" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
@@ -34,6 +36,7 @@ tauri = { version = "2", features = ["tray-icon"], optional = true }
 tauri-plugin-notification = { version = "2", optional = true }
 tauri-plugin-autostart = { version = "2", optional = true }
 tauri-plugin-dialog = { version = "2", optional = true }
+tauri-plugin-updater = { version = "2", optional = true }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true }

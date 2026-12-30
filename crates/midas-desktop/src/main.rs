@@ -5,7 +5,7 @@
 
 mod config;
 mod sync_client;
-mod updater;
+mod update_safety;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -105,8 +105,132 @@ fn spawn_sync_loop(desktop: DesktopConfig, state: AppState) {
 }
 
 #[cfg(feature = "gui")]
-fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
+async fn check_and_prompt_update(
+    app: tauri::AppHandle,
+    desktop: DesktopConfig,
+    cfg_path: std::path::PathBuf,
+    manual: bool,
+) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    use tauri_plugin_updater::UpdaterExt;
+
+    let updater_builder = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            if manual {
+                app.dialog()
+                    .message(format!(
+                        "No se pudo iniciar el comprobador de actualizaciones: {e}"
+                    ))
+                    .title("Midas")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show();
+            }
+            return;
+        }
+    };
+
+    let update = match updater_builder.check().await {
+        Ok(Some(u)) => u,
+        Ok(None) => {
+            if manual {
+                app.dialog()
+                    .message(format!(
+                        "Midas está actualizado (v{}).",
+                        env!("CARGO_PKG_VERSION")
+                    ))
+                    .title("Buscar actualizaciones")
+                    .kind(MessageDialogKind::Info)
+                    .blocking_show();
+            }
+            return;
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "updater check failed");
+            if manual {
+                app.dialog()
+                    .message(format!("No se pudo comprobar si hay actualizaciones: {e}"))
+                    .title("Buscar actualizaciones")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show();
+            }
+            return;
+        }
+    };
+
+    let new_ver = update.version.clone();
+    let current_exe = std::env::current_exe().ok();
+
+    if current_exe
+        .as_deref()
+        .is_some_and(update_safety::is_portable_install)
+    {
+        app.dialog()
+            .message(format!(
+                "Hay una nueva versión disponible (v{new_ver}).\n\nEstás usando la versión portable, por lo que no se instala automáticamente.\nDescárgala desde:\nhttps://github.com/PabloRS98/Midas/releases/latest"
+            ))
+            .title("Nueva versión de Midas")
+            .kind(MessageDialogKind::Info)
+            .blocking_show();
+        return;
+    }
+
+    let confirmed = app
+        .dialog()
+        .message(format!(
+            "Hay una nueva versión de Midas (v{new_ver}).\n\nSe hará una copia de seguridad de tus datos fuera de la carpeta del programa antes de instalar.\n\n¿Actualizar ahora?"
+        ))
+        .title("¿Actualizar Midas?")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::YesNo)
+        .blocking_show();
+
+    if !confirmed {
+        return;
+    }
+
+    let backup_root = update_safety::default_external_backup_root(&cfg_path);
+    if let Err(e) = update_safety::create_pre_update_backup(
+        &desktop.data_dir,
+        &cfg_path,
+        &backup_root,
+        current_exe.as_deref(),
+        env!("CARGO_PKG_VERSION"),
+        &new_ver,
+    ) {
+        app.dialog()
+            .message(format!(
+                "No se pudo crear la copia de seguridad previa. Por seguridad, NO se ha actualizado Midas.\n\nDetalle: {e}"
+            ))
+            .title("Actualización cancelada")
+            .kind(MessageDialogKind::Error)
+            .blocking_show();
+        return;
+    }
+
+    if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
+        app.dialog()
+            .message(format!(
+                "Error al descargar o instalar la actualización (tus datos están a salvo en la copia de seguridad):\n\n{e}"
+            ))
+            .title("Error al actualizar")
+            .kind(MessageDialogKind::Error)
+            .blocking_show();
+        return;
+    }
+
+    app.restart();
+}
+
+#[cfg(feature = "gui")]
+fn run_tauri_gui(
+    desktop: DesktopConfig,
+    cfg_path: std::path::PathBuf,
+    target_url: String,
+) -> ExitCode {
     use tauri::WebviewUrl;
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::TrayIconBuilder;
     use tauri::webview::WebviewWindowBuilder;
 
     let url: tauri::Url = match target_url.parse() {
@@ -120,6 +244,7 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -138,18 +263,44 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
                         .build()?;
             }
 
-            if desktop.check_updates {
-                std::thread::spawn(|| {
-                    if let Ok(info) = updater::fetch_latest_release(updater::CURRENT_VERSION)
-                        && info.has_update
-                    {
-                        tracing::info!(
-                            current = %info.current_version,
-                            latest = %info.latest_version,
-                            url = %info.release_url,
-                            "update available"
-                        );
+            let check_item = MenuItem::with_id(
+                app,
+                "check_updates",
+                "Buscar actualizaciones",
+                true,
+                None::<&str>,
+            )?;
+            let quit_item = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&check_item, &quit_item])?;
+
+            let tray_desktop = desktop.clone();
+            let tray_cfg_path = cfg_path.clone();
+            let mut tray = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("Midas")
+                .on_menu_event(move |app, event| match event.id.as_ref() {
+                    "check_updates" => {
+                        let handle = app.clone();
+                        let d = tray_desktop.clone();
+                        let p = tray_cfg_path.clone();
+                        tauri::async_runtime::spawn(async move {
+                            check_and_prompt_update(handle, d, p, true).await;
+                        });
                     }
+                    "quit" => app.exit(0),
+                    _ => {}
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            let _tray = tray.build(app)?;
+
+            if desktop.check_updates {
+                let handle = app.handle().clone();
+                let d = desktop.clone();
+                let p = cfg_path.clone();
+                tauri::async_runtime::spawn(async move {
+                    check_and_prompt_update(handle, d, p, false).await;
                 });
             }
             Ok(())
@@ -167,8 +318,6 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    updater::wait_for_previous_pid(&args);
-    updater::cleanup_old_executable();
 
     let cfg_path = DesktopConfig::default_config_path();
     let desktop = DesktopConfig::load(Some(&cfg_path));
@@ -227,7 +376,7 @@ fn main() -> ExitCode {
 
     #[cfg(feature = "gui")]
     {
-        return run_tauri_gui(desktop, target_url);
+        return run_tauri_gui(desktop, cfg_path, target_url);
     }
 
     #[cfg(not(feature = "gui"))]

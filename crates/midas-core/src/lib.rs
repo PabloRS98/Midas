@@ -26,7 +26,6 @@ pub mod splitwise;
 pub mod ssrf;
 pub mod sync;
 pub mod transfers;
-pub mod updater;
 pub mod voice_parser;
 
 /// Unified error type for `midas-core`.
