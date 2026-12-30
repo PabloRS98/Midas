@@ -9,6 +9,7 @@ pub mod security;
 pub mod state;
 pub mod telegram_bot;
 pub mod templates;
+pub mod valuation;
 
 use axum::Router;
 use axum::extract::Path;
