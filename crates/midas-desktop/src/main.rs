@@ -1,3 +1,8 @@
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows", feature = "gui"),
+    windows_subsystem = "windows"
+)]
+
 mod config;
 mod sync_client;
 mod updater;
@@ -120,11 +125,18 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
             Some(vec!["--minimized"]),
         ))
         .setup(move |app| {
-            let _win = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
-                .title("Midas")
-                .inner_size(1280.0, 840.0)
-                .min_inner_size(900.0, 600.0)
-                .build()?;
+            use tauri::Manager;
+            if let Some(win) = app.get_webview_window("main") {
+                win.navigate(url.clone())?;
+            } else {
+                let _win =
+                    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+                        .title("Midas")
+                        .inner_size(1280.0, 840.0)
+                        .min_inner_size(900.0, 600.0)
+                        .center()
+                        .build()?;
+            }
 
             if desktop.check_updates {
                 std::thread::spawn(|| {
