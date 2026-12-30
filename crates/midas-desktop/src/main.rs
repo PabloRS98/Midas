@@ -104,7 +104,7 @@ fn run_tauri_gui(desktop: DesktopConfig, target_url: String) -> ExitCode {
     use tauri::WebviewUrl;
     use tauri::webview::WebviewWindowBuilder;
 
-    let url = match target_url.parse() {
+    let url: tauri::Url = match target_url.parse() {
         Ok(u) => u,
         Err(e) => {
             tracing::error!(url = %target_url, error = %e, "invalid desktop target URL");
